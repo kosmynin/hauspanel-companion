@@ -1,0 +1,65 @@
+# Include with hauspanel_companion: !include hauspanel_companion.yaml
+recipients:
+  - notify.mobile_app_your_phone
+dashboard_url: /iphonepanel
+# language: de  # Optional. By default uses the Home Assistant system language.
+
+waste:
+  entities: [calendar.waste_collection]
+  days_ahead: 1
+  # pickup_cutoff: "12:00"
+
+weather_warnings:
+  entities: [sensor.dwd_current_warning_level, binary_sensor.nina_warning_1]
+  minimum_level: 1
+
+frost:
+  entity: weather.home
+  threshold_c: 4
+  forecast_hours: 12
+
+air_quality:
+  - name: Living room
+    co2: [sensor.living_room_co2]
+    humidity: [sensor.living_room_humidity]
+    windows: [binary_sensor.living_room_window]
+    co2_threshold: 1400
+    humidity_threshold: 70
+
+batteries:
+  entities: [sensor.front_door_battery, binary_sensor.hall_detector_battery_low]
+  threshold: 20
+
+alarms:
+  - entity: alarm_control_panel.home
+    active_states: [pending, triggered]
+    url: /iphonepanel
+  - entity: binary_sensor.hall_smoke
+    name: Hall smoke alarm
+
+cycles:
+  - entity: sensor.washer_operation_state
+    name: Washing machine
+    progress: sensor.washer_progress
+    end_time: sensor.washer_finish_time
+  - entity: sensor.dishwasher_status
+    name: Dishwasher
+    active_states: [running, paused]
+    complete_states: [finished]
+
+power:
+  - entity: sensor.ups_status_data
+    name: UPS
+    charge: sensor.ups_battery_charge
+    low_charge_threshold: 20
+  - entity: binary_sensor.home_battery_backup_mode
+    name: Home battery
+    charge: sensor.home_battery_charge
+
+parcels:
+  entities: [sensor.parcel_aggregator_incoming, sensor.parcel_aggregator_delivered]
+
+media:
+  - entity: media_player.living_room_tv
+    url: /dashboard-remotes/living-room
+  - entity: media_player.kitchen_speaker

@@ -1,0 +1,11 @@
+{
+  "domain": "hauspanel_companion",
+  "name": "HausPanel Companion",
+  "categories": ["messaging_notifications.push_notifications"],
+  "codeowners": ["@kosmynin"],
+  "documentation": "https://github.com/kosmynin/hauspanel-companion#readme",
+  "integration_type": "service",
+  "iot_class": "local_push",
+  "issue_tracker": "https://github.com/kosmynin/hauspanel-companion/issues",
+  "version": "0.1.0"
+}
