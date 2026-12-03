@@ -7,8 +7,9 @@ from tempfile import TemporaryDirectory
 from unittest import IsolatedAsyncioTestCase
 from zoneinfo import ZoneInfo
 
-from homeassistant import bootstrap, config_entries, loader
+from homeassistant import bootstrap, config_entries, data_entry_flow, loader
 from homeassistant.core import HomeAssistant, SupportsResponse, callback
+from homeassistant.helpers.data_entry_flow import FlowManagerIndexView
 from homeassistant.helpers.storage import Store
 from homeassistant.setup import async_setup_component
 from homeassistant.util import yaml as yaml_util
@@ -232,6 +233,10 @@ class CompanionTests(IsolatedAsyncioTestCase):
             await async_setup_component(self.hass, DOMAIN, {DOMAIN: self.config})
         )
         await self.hass.async_start()
+        flow = await self.hass.config_entries.flow.async_init(
+            DOMAIN, context={"source": "user"}
+        )
+        self.assertEqual(flow["reason"], "yaml_configured")
         self.set("media_player.living_room_tv", "playing", media_title="Radio")
         self.set("media_player.kitchen_speaker", "playing", media_title="News")
         self.set("sensor.washer_operation_state", "running")
@@ -270,6 +275,142 @@ class CompanionTests(IsolatedAsyncioTestCase):
         self.assertEqual(clear["data"]["tag"], start["data"]["tag"])
         self.assertEqual(completion["message"], "Programm beendet")
         self.assertNotEqual(completion["data"]["tag"], start["data"]["tag"])
+
+    async def test_config_ui_creates_an_entry_and_configures_all_alert_types(self):
+        await self.hass.async_start()
+        manager = self.hass.config_entries
+        flow = await manager.flow.async_init(DOMAIN, context={"source": "user"})
+        self.assertEqual(flow["step_id"], "user")
+        form = FlowManagerIndexView(manager.flow)._prepare_result_json(flow)[
+            "data_schema"
+        ]
+        self.assertIn(
+            "notify.mobile_app_your_phone", form[0]["selector"]["select"]["options"]
+        )
+        general = {
+            "recipients": ["notify.mobile_app_your_phone"],
+            "language": "de",
+            "dashboard_url": "/iphonepanel",
+        }
+        flow = await manager.flow.async_configure(flow["flow_id"], general)
+        self.assertEqual(flow["type"], data_entry_flow.FlowResultType.CREATE_ENTRY)
+        entry = flow["result"]
+        await self.hass.async_block_till_done()
+        self.assertEqual(entry.state, config_entries.ConfigEntryState.LOADED)
+        runtime = entry.runtime_data
+
+        inputs = {
+            "waste": {
+                "entities": ["calendar.waste_collection"],
+                "pickup_cutoff": "12:00",
+            },
+            "weather_warnings": {"entities": ["sensor.dwd_current_warning_level"]},
+            "frost": {"entity": "weather.home"},
+            "air_quality": {"name": "Wohnzimmer", "co2": ["sensor.living_room_co2"]},
+            "batteries": {"entities": ["sensor.front_door_battery"]},
+            "alarms": {
+                "entity": "alarm_control_panel.home",
+                "active_states": "pending, triggered",
+            },
+            "cycles": {
+                "entity": "sensor.washer_operation_state",
+                "active_states": "running, rinsing",
+            },
+            "power": {
+                "entity": "sensor.ups_status_data",
+                "charge": "sensor.ups_battery_charge",
+                "low_charge_threshold": 20,
+            },
+            "parcels": {"entities": ["sensor.parcel_aggregator_incoming"]},
+            "media": {
+                "entity": "media_player.living_room_tv",
+                "url": "/dashboard-remotes/living-room",
+            },
+        }
+        for section, data in inputs.items():
+            with self.subTest(section=section):
+                form = await manager.options.async_init(entry.entry_id)
+                form = await manager.options.async_configure(
+                    form["flow_id"], {"section": section}
+                )
+                self.assertEqual(form["step_id"], "rule")
+                self.assertTrue(
+                    FlowManagerIndexView(manager.options)._prepare_result_json(form)[
+                        "data_schema"
+                    ]
+                )
+                saved = await manager.options.async_configure(form["flow_id"], data)
+                self.assertEqual(
+                    saved["type"], data_entry_flow.FlowResultType.CREATE_ENTRY
+                )
+                await self.hass.async_block_till_done()
+                self.assertEqual(entry.state, config_entries.ConfigEntryState.LOADED)
+
+        self.assertTrue(runtime.stopped)
+        self.assertIsNot(runtime, entry.runtime_data)
+        self.assertEqual(entry.options["waste"]["pickup_cutoff"], "12:00:00")
+        self.assertEqual(
+            entry.options["cycles"][0]["active_states"], ["running", "rinsing"]
+        )
+        self.assertEqual(entry.options["frost"]["threshold_c"], 4)
+        self.assertEqual(entry.runtime_data.config["waste"]["pickup_cutoff"].hour, 12)
+        self.assertEqual(entry.runtime_data.config["language"], "de")
+
+        form = await manager.options.async_init(entry.entry_id)
+        form = await manager.options.async_configure(
+            form["flow_id"], {"section": "cycles"}
+        )
+        form = await manager.options.async_configure(
+            form["flow_id"], {"next_step_id": "add_rule"}
+        )
+        rejected = await manager.options.async_configure(
+            form["flow_id"], {"entity": "sensor.washer_operation_state"}
+        )
+        self.assertIn("base", rejected["errors"])
+        added = await manager.options.async_configure(
+            form["flow_id"], {"entity": "sensor.dishwasher_status"}
+        )
+        self.assertEqual(added["type"], data_entry_flow.FlowResultType.CREATE_ENTRY)
+        await self.hass.async_block_till_done()
+
+        form = await manager.options.async_init(entry.entry_id)
+        form = await manager.options.async_configure(
+            form["flow_id"], {"section": "cycles"}
+        )
+        form = await manager.options.async_configure(
+            form["flow_id"], {"next_step_id": "edit_rule"}
+        )
+        form = await manager.options.async_configure(form["flow_id"], {"rule": "1"})
+        edited = await manager.options.async_configure(
+            form["flow_id"],
+            {"entity": "sensor.dishwasher_status", "name": "Geschirrspüler"},
+        )
+        self.assertEqual(edited["type"], data_entry_flow.FlowResultType.CREATE_ENTRY)
+        self.assertEqual(entry.options["cycles"][1]["name"], "Geschirrspüler")
+        await self.hass.async_block_till_done()
+
+        form = await manager.options.async_init(entry.entry_id)
+        form = await manager.options.async_configure(
+            form["flow_id"], {"section": "cycles"}
+        )
+        form = await manager.options.async_configure(
+            form["flow_id"], {"next_step_id": "remove_rule"}
+        )
+        removed = await manager.options.async_configure(form["flow_id"], {"rule": "0"})
+        self.assertEqual(removed["type"], data_entry_flow.FlowResultType.CREATE_ENTRY)
+        await self.hass.async_block_till_done()
+        self.assertNotIn("sensor.washer_operation_state", entry.runtime_data.sources)
+        self.assertIn("sensor.dishwasher_status", entry.runtime_data.sources)
+
+        form = await manager.options.async_init(entry.entry_id)
+        form = await manager.options.async_configure(
+            form["flow_id"], {"section": "general"}
+        )
+        general["language"] = "system"
+        saved = await manager.options.async_configure(form["flow_id"], general)
+        self.assertEqual(saved["type"], data_entry_flow.FlowResultType.CREATE_ENTRY)
+        await self.hass.async_block_till_done()
+        self.assertNotIn("language", entry.runtime_data.config)
 
     async def test_updates_are_deduplicated_persisted_and_sent_per_phone(self):
         store = Store(self.hass, 1, "test.delivery")

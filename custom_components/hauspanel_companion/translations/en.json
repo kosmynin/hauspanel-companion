@@ -1,0 +1,148 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Set up HausPanel Companion",
+        "description": "Choose the phones that should receive alerts. Use Configure after setup to add your rules.",
+        "data": {
+          "recipients": "Phones",
+          "language": "Notification language",
+          "dashboard_url": "Default dashboard path"
+        },
+        "data_description": {
+          "recipients": "Select or enter one or more notify.mobile_app actions.",
+          "dashboard_url": "Relative Home Assistant path, such as /iphonepanel."
+        }
+      }
+    },
+    "error": {
+      "invalid_value": "Check the value in this field.",
+      "invalid_settings": "Check the required settings and try again."
+    },
+    "abort": {
+      "already_configured": "HausPanel Companion is already configured.",
+      "yaml_configured": "HausPanel Companion is configured in configuration.yaml. Remove its YAML entry and restart Home Assistant to configure it here."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Configure HausPanel Companion",
+        "data": {"section": "Settings or rule type"}
+      },
+      "general": {
+        "title": "Delivery settings",
+        "data": {
+          "recipients": "Phones",
+          "language": "Notification language",
+          "dashboard_url": "Default dashboard path"
+        },
+        "data_description": {
+          "recipients": "Select or enter one or more notify.mobile_app actions.",
+          "dashboard_url": "Relative Home Assistant path, such as /iphonepanel."
+        }
+      },
+      "manage": {
+        "title": "Manage rules",
+        "menu_options": {
+          "add_rule": "Add a rule",
+          "edit_rule": "Edit a rule",
+          "remove_rule": "Remove a rule"
+        }
+      },
+      "edit_rule": {
+        "title": "Choose a rule to edit",
+        "data": {"rule": "Rule"}
+      },
+      "remove_rule": {
+        "title": "Remove a rule",
+        "description": "Select the rule that should stop sending updates.",
+        "data": {"rule": "Rule"}
+      },
+      "rule": {
+        "title": "Rule settings",
+        "data": {
+          "active_states": "Active states",
+          "charge": "Battery charge entity",
+          "co2": "CO₂ sensors",
+          "co2_threshold": "CO₂ threshold (ppm)",
+          "complete_states": "Completed states",
+          "days_ahead": "Days ahead",
+          "end_time": "Estimated completion entity",
+          "entities": "Source entities",
+          "entity": "Source entity",
+          "forecast_hours": "Forecast window (hours)",
+          "humidity": "Humidity sensors",
+          "humidity_threshold": "Humidity threshold (%)",
+          "low_charge_threshold": "Low charge threshold (%)",
+          "mains_states": "Mains power states",
+          "minimum_level": "Minimum warning level",
+          "mode": "Delivery",
+          "name": "Display name",
+          "on_backup_states": "Backup power states",
+          "pickup_cutoff": "Pickup cutoff time",
+          "progress": "Progress entity",
+          "threshold": "Low battery threshold (%)",
+          "threshold_c": "Frost threshold (°C)",
+          "url": "Path to open on tap",
+          "windows": "Window sensors"
+        },
+        "data_description": {
+          "active_states": "Comma-separated raw entity states, as shown in Developer Tools.",
+          "charge": "Choose an entity which reports the remaining charge as a percentage.",
+          "co2": "Select at least one CO₂ or humidity sensor for the room.",
+          "complete_states": "Comma-separated raw states that mean the cycle finished successfully.",
+          "end_time": "Choose an entity with a timestamp for when the cycle will finish.",
+          "low_charge_threshold": "Requires a battery charge entity.",
+          "mains_states": "Comma-separated raw states, such as OL or online.",
+          "on_backup_states": "Comma-separated raw states, such as OB or on_battery.",
+          "progress": "Choose an entity which reports progress as a percentage.",
+          "url": "Relative Home Assistant path, such as /dashboard-remotes/living-room."
+        }
+      }
+    },
+    "error": {
+      "invalid_value": "Check the value in this field.",
+      "invalid_settings": "Check the rule settings. Use a unique room name or source entity within each rule type."
+    },
+    "abort": {
+      "options_changed": "The settings changed while this form was open. Reopen Configure to edit the latest settings."
+    }
+  },
+  "selector": {
+    "delivery": {
+      "options": {
+        "notify": "Phone notification",
+        "live": "Live Activity",
+        "both": "Notification and Live Activity"
+      }
+    },
+    "language": {
+      "options": {
+        "system": "Home Assistant system language",
+        "en": "English",
+        "de": "Deutsch"
+      }
+    },
+    "sections": {
+      "options": {
+        "general": "Phones, language, and dashboard",
+        "waste": "Waste collection",
+        "weather_warnings": "Weather warnings",
+        "frost": "Frost warning",
+        "air_quality": "Air quality and ventilation",
+        "batteries": "Device batteries",
+        "alarms": "Alarms",
+        "cycles": "Appliance cycles",
+        "power": "Backup power",
+        "parcels": "Package deliveries",
+        "media": "Media and virtual remotes"
+      }
+    }
+  },
+  "exceptions": {
+    "yaml_configured": {
+      "message": "HausPanel Companion is already configured in configuration.yaml. Remove its YAML entry and restart to use this configuration."
+    }
+  }
+}

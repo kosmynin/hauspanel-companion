@@ -1,0 +1,148 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "HausPanel Companion einrichten",
+        "description": "Wähle die Handys aus, die Meldungen erhalten sollen. Über Konfigurieren kannst du anschließend Regeln hinzufügen.",
+        "data": {
+          "recipients": "Handys",
+          "language": "Sprache der Meldungen",
+          "dashboard_url": "Standard-Dashboardpfad"
+        },
+        "data_description": {
+          "recipients": "Wähle eine oder mehrere Aktionen vom Typ notify.mobile_app aus oder gib sie ein.",
+          "dashboard_url": "Relativer Home-Assistant-Pfad, zum Beispiel /iphonepanel."
+        }
+      }
+    },
+    "error": {
+      "invalid_value": "Überprüfe den Wert in diesem Feld.",
+      "invalid_settings": "Überprüfe die erforderlichen Einstellungen und versuche es erneut."
+    },
+    "abort": {
+      "already_configured": "HausPanel Companion ist bereits eingerichtet.",
+      "yaml_configured": "HausPanel Companion ist in configuration.yaml konfiguriert. Entferne den YAML-Eintrag und starte Home Assistant neu, um die Einrichtung hier vorzunehmen."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "HausPanel Companion konfigurieren",
+        "data": {"section": "Einstellungen oder Regeltyp"}
+      },
+      "general": {
+        "title": "Zustellung",
+        "data": {
+          "recipients": "Handys",
+          "language": "Sprache der Meldungen",
+          "dashboard_url": "Standard-Dashboardpfad"
+        },
+        "data_description": {
+          "recipients": "Wähle eine oder mehrere Aktionen vom Typ notify.mobile_app aus oder gib sie ein.",
+          "dashboard_url": "Relativer Home-Assistant-Pfad, zum Beispiel /iphonepanel."
+        }
+      },
+      "manage": {
+        "title": "Regeln verwalten",
+        "menu_options": {
+          "add_rule": "Regel hinzufügen",
+          "edit_rule": "Regel bearbeiten",
+          "remove_rule": "Regel entfernen"
+        }
+      },
+      "edit_rule": {
+        "title": "Regel zum Bearbeiten auswählen",
+        "data": {"rule": "Regel"}
+      },
+      "remove_rule": {
+        "title": "Regel entfernen",
+        "description": "Wähle die Regel aus, die keine weiteren Meldungen senden soll.",
+        "data": {"rule": "Regel"}
+      },
+      "rule": {
+        "title": "Regeleinstellungen",
+        "data": {
+          "active_states": "Aktive Zustände",
+          "charge": "Entität für den Akkustand",
+          "co2": "CO₂-Sensoren",
+          "co2_threshold": "CO₂-Grenzwert (ppm)",
+          "complete_states": "Abschlusszustände",
+          "days_ahead": "Tage im Voraus",
+          "end_time": "Entität für das voraussichtliche Ende",
+          "entities": "Quellentitäten",
+          "entity": "Quellentität",
+          "forecast_hours": "Vorhersagezeitraum (Stunden)",
+          "humidity": "Luftfeuchtesensoren",
+          "humidity_threshold": "Luftfeuchte-Grenzwert (%)",
+          "low_charge_threshold": "Grenzwert für niedrigen Akkustand (%)",
+          "mains_states": "Zustände bei Netzstrom",
+          "minimum_level": "Niedrigste Warnstufe",
+          "mode": "Zustellung",
+          "name": "Anzeigename",
+          "on_backup_states": "Zustände bei Notstrom",
+          "pickup_cutoff": "Abholschluss",
+          "progress": "Entität für den Fortschritt",
+          "threshold": "Grenzwert für niedrigen Batteriestand (%)",
+          "threshold_c": "Frostgrenzwert (°C)",
+          "url": "Pfad beim Antippen",
+          "windows": "Fenstersensoren"
+        },
+        "data_description": {
+          "active_states": "Kommagetrennte Rohzustände aus den Entwicklerwerkzeugen.",
+          "charge": "Wähle eine Entität aus, die den Akkustand in Prozent meldet.",
+          "co2": "Wähle mindestens einen CO₂- oder Luftfeuchtesensor für den Raum aus.",
+          "complete_states": "Kommagetrennte Rohzustände für ein erfolgreich abgeschlossenes Programm.",
+          "end_time": "Wähle eine Entität mit dem Zeitstempel des voraussichtlichen Programmendes aus.",
+          "low_charge_threshold": "Erfordert eine Entität für den Akkustand.",
+          "mains_states": "Kommagetrennte Rohzustände, etwa OL oder online.",
+          "on_backup_states": "Kommagetrennte Rohzustände, etwa OB oder on_battery.",
+          "progress": "Wähle eine Entität aus, die den Fortschritt in Prozent meldet.",
+          "url": "Relativer Home-Assistant-Pfad, zum Beispiel /dashboard-remotes/living-room."
+        }
+      }
+    },
+    "error": {
+      "invalid_value": "Überprüfe den Wert in diesem Feld.",
+      "invalid_settings": "Überprüfe die Regel. Verwende pro Regeltyp eindeutige Raumnamen oder Quellentitäten."
+    },
+    "abort": {
+      "options_changed": "Die Einstellungen haben sich geändert, während dieses Formular geöffnet war. Öffne Konfigurieren erneut."
+    }
+  },
+  "selector": {
+    "delivery": {
+      "options": {
+        "notify": "Handy-Benachrichtigung",
+        "live": "Live-Aktivität",
+        "both": "Benachrichtigung und Live-Aktivität"
+      }
+    },
+    "language": {
+      "options": {
+        "system": "Home-Assistant-Systemsprache",
+        "en": "English",
+        "de": "Deutsch"
+      }
+    },
+    "sections": {
+      "options": {
+        "general": "Handys, Sprache und Dashboard",
+        "waste": "Müllabfuhr",
+        "weather_warnings": "Wetterwarnungen",
+        "frost": "Frostwarnung",
+        "air_quality": "Raumluft und Lüften",
+        "batteries": "Gerätebatterien",
+        "alarms": "Alarme",
+        "cycles": "Geräteprogramme",
+        "power": "Notstromversorgung",
+        "parcels": "Paketzustellungen",
+        "media": "Medien und Fernbedienungen"
+      }
+    }
+  },
+  "exceptions": {
+    "yaml_configured": {
+      "message": "HausPanel Companion ist bereits in configuration.yaml eingerichtet. Entferne den YAML-Eintrag und starte Home Assistant neu, um diese Konfiguration zu verwenden."
+    }
+  }
+}

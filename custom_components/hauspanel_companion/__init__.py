@@ -10,7 +10,7 @@ from homeassistant.const import (
     EVENT_STATE_CHANGED,
 )
 from homeassistant.core import callback
-from homeassistant.exceptions import HomeAssistantError
+from homeassistant.exceptions import ConfigEntryError, HomeAssistantError
 from homeassistant.helpers.event import async_call_later, async_track_time_interval
 from homeassistant.helpers.start import async_at_started
 from homeassistant.helpers.storage import Store
@@ -28,8 +28,31 @@ _CACHE_TTL = _REFRESH_INTERVAL * 2
 
 
 async def async_setup(hass, config):
-    """Set up the YAML integration and wait for its source integrations."""
-    settings = config[DOMAIN]
+    """Set up an existing YAML configuration, if present."""
+    if DOMAIN in config:
+        await _async_start(hass, config[DOMAIN])
+    return True
+
+
+async def async_setup_entry(hass, entry):
+    """Start the companion using options configured through Home Assistant."""
+    if DOMAIN in hass.data:
+        raise ConfigEntryError(
+            translation_domain=DOMAIN, translation_key="yaml_configured"
+        )
+    settings = CONFIG_SCHEMA({DOMAIN: dict(entry.options)})[DOMAIN]
+    entry.runtime_data = await _async_start(hass, settings)
+    return True
+
+
+async def async_unload_entry(hass, entry):
+    """Stop listening and flush delivery state before an options reload."""
+    await entry.runtime_data.stop()
+    hass.data.pop(DOMAIN)
+    return True
+
+
+async def _async_start(hass, settings):
     store = Store(hass, 1, f"{DOMAIN}.delivery")
     runtime = Runtime(
         hass,
@@ -38,8 +61,8 @@ async def async_setup(hass, config):
         await hass.async_add_executor_job(load_catalogs),
     )
     hass.data[DOMAIN] = runtime
-    async_at_started(hass, runtime.start)
-    return True
+    runtime.unsub.append(async_at_started(hass, runtime.start))
+    return runtime
 
 
 class Runtime:
@@ -63,17 +86,22 @@ class Runtime:
         self.delivery_task = None
         self.scheduled = None
         self.pending = False
+        self.stopped = False
 
     @callback
     def start(self, _hass):
-        self.unsub = [
-            self.hass.bus.async_listen(
-                EVENT_STATE_CHANGED, self.state_changed, event_filter=self.relevant
-            ),
-            self.hass.bus.async_listen(EVENT_CORE_CONFIG_UPDATE, self.schedule),
-            async_track_time_interval(self.hass, self.schedule, timedelta(minutes=1)),
-        ]
-        self.hass.bus.async_listen_once(EVENT_HOMEASSISTANT_STOP, self.stop)
+        self.unsub.extend(
+            [
+                self.hass.bus.async_listen(
+                    EVENT_STATE_CHANGED, self.state_changed, event_filter=self.relevant
+                ),
+                self.hass.bus.async_listen(EVENT_CORE_CONFIG_UPDATE, self.schedule),
+                self.hass.bus.async_listen(EVENT_HOMEASSISTANT_STOP, self.stop),
+                async_track_time_interval(
+                    self.hass, self.schedule, timedelta(minutes=1)
+                ),
+            ]
+        )
         if self.calendars or self.weather.startswith("weather."):
             self.unsub.append(
                 async_track_time_interval(self.hass, self.refresh, _REFRESH_INTERVAL)
@@ -91,18 +119,28 @@ class Runtime:
             self.refresh()
         self.schedule()
 
-    @callback
-    def stop(self, _event):
+    async def stop(self, _event=None):
+        if self.stopped:
+            return
+        self.stopped = True
+        self.pending = False
         for unsubscribe in self.unsub:
             unsubscribe()
+        self.unsub.clear()
         if self.scheduled:
             self.scheduled()
-        for task in (self.refresh_task, self.delivery_task):
-            if task:
-                task.cancel()
+            self.scheduled = None
+        if self.refresh_task:
+            self.refresh_task.cancel()
+        tasks = [task for task in (self.refresh_task, self.delivery_task) if task]
+        if tasks:
+            await asyncio.gather(*tasks, return_exceptions=True)
+        await self.delivery.store.async_save(self.delivery.sent)
 
     @callback
     def schedule(self, _now=None):
+        if self.stopped:
+            return
         self.pending = True
         if self.scheduled is None and (
             self.delivery_task is None or self.delivery_task.done()
@@ -112,6 +150,8 @@ class Runtime:
     @callback
     def deliver(self, _now):
         self.scheduled = None
+        if self.stopped:
+            return
         self.delivery_task = self.hass.async_create_task(
             self.async_deliver(), f"{DOMAIN} delivery"
         )
@@ -131,6 +171,8 @@ class Runtime:
 
     @callback
     def refresh(self, _now=None):
+        if self.stopped:
+            return
         if self.refresh_task is None or self.refresh_task.done():
             self.refresh_task = self.hass.async_create_task(
                 self.async_refresh(), f"{DOMAIN} sources"
