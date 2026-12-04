@@ -8,6 +8,7 @@ from homeassistant.helpers import config_validation as cv
 
 DOMAIN = "hauspanel_companion"
 MOBILE_PANEL = "/iphonepanel"
+SOURCES_REVIEWED = "sources_reviewed"
 
 
 def _unique(values):

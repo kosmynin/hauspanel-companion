@@ -7,7 +7,6 @@ from homeassistant import config_entries
 from homeassistant.core import callback
 from homeassistant.data_entry_flow import section
 from homeassistant.helpers.selector import (
-    BooleanSelector,
     EntitySelector,
     NumberSelector,
     ObjectSelector,
@@ -16,11 +15,21 @@ from homeassistant.helpers.selector import (
     TimeSelector,
 )
 
-from .config import CONFIG_SCHEMA, DOMAIN, MOBILE_PANEL, REPEATED_RULES, RULE_SCHEMAS
+from .config import (
+    CONFIG_SCHEMA,
+    DOMAIN,
+    MOBILE_PANEL,
+    REPEATED_RULES,
+    RULE_SCHEMAS,
+    SOURCES_REVIEWED,
+)
 from .discovery import discover_rules
 
 _USES_SYSTEM_LANGUAGE = "system"
 _STATE_FIELDS = {"active_states", "complete_states", "on_backup_states", "mains_states"}
+_AIR_SOURCE_FIELDS = {"co2", "humidity"}
+_BULK_CATEGORIES = [key for key in RULE_SCHEMAS if key != "air_quality"]
+_BULK_CHOICES = ["all", "co2", "humidity", *_BULK_CATEGORIES]
 
 
 def _entity(*domains, multiple=False):
@@ -150,6 +159,11 @@ def _rule_schema(rule_type):
                     "multiple": True,
                     "label_field": label,
                     "translation_key": "rule",
+                    **(
+                        {"description_field": "co2"}
+                        if rule_type == "air_quality"
+                        else {}
+                    ),
                     "fields": {
                         key: {"selector": selector, "required": key == label}
                         for key, selector in fields.items()
@@ -160,7 +174,7 @@ def _rule_schema(rule_type):
     )
 
 
-def _form_schema(phones, values, show_discovery, errors):
+def _form_schema(phones, values, show_bulk, expanded):
     fields = {
         vol.Required("recipients"): SelectSelector(
             {
@@ -181,12 +195,18 @@ def _form_schema(phones, values, show_discovery, errors):
         ),
         vol.Required("dashboard_url", default=MOBILE_PANEL): _TEXT,
     }
-    if show_discovery:
-        fields[vol.Optional("discover", default=False)] = BooleanSelector()
+    if show_bulk:
+        fields[vol.Optional("bulk_sources", default=list)] = SelectSelector(
+            {
+                "options": _BULK_CHOICES,
+                "multiple": True,
+                "translation_key": "bulk_sources",
+            }
+        )
     fields.update(
         {
             vol.Optional(rule_type): section(
-                _rule_schema(rule_type), {"collapsed": rule_type not in errors}
+                _rule_schema(rule_type), {"collapsed": rule_type not in expanded}
             )
             for rule_type in RULE_SCHEMAS
         }
@@ -220,7 +240,7 @@ def _options(user_input):
         cutoff := waste.get("pickup_cutoff"), time
     ):
         waste["pickup_cutoff"] = cutoff.isoformat()
-    return validated
+    return {**validated, SOURCES_REVIEWED: True}
 
 
 def _form_errors(error):
@@ -234,13 +254,116 @@ def _form_errors(error):
     return {"base": "invalid_settings"}
 
 
-def _show_settings(flow, step_id, values, errors=None):
-    schema = _form_schema(_phones(flow.hass), values, step_id == "init", errors or {})
+def _show_settings(flow, step_id, values, errors=None, *, expand=()):
+    expanded = set(expand) | (errors or {}).keys()
+    schema = _form_schema(_phones(flow.hass), values, step_id == "init", expanded)
     return flow.async_show_form(
         step_id=step_id,
         data_schema=flow.add_suggested_values_to_schema(schema, values),
         errors=errors,
     )
+
+
+def _prefill_empty_sections(values, suggestions):
+    draft = dict(values)
+    for rule_type in RULE_SCHEMAS:
+        field = "rules" if rule_type in REPEATED_RULES else _source_field(rule_type)
+        existing = values[rule_type]
+        detected = suggestions[rule_type]
+        if not existing.get(field) and detected.get(field):
+            draft[rule_type] = {**detected, **existing, field: detected[field]}
+    return draft
+
+
+def _add_air_sources(rules, detected, fields):
+    rules = [dict(rule) for rule in rules]
+    selected = {
+        field: {entity for rule in rules for entity in rule.get(field, ())}
+        for field in fields
+    }
+    by_room = {rule["name"].strip().casefold(): rule for rule in rules}
+    for suggestion in detected:
+        additions = {
+            field: [
+                entity
+                for entity in suggestion.get(field, ())
+                if entity not in selected[field]
+            ]
+            for field in fields
+        }
+        if not any(additions.values()):
+            continue
+        room = suggestion["name"].strip().casefold()
+        rule = by_room.get(room)
+        if rule is None:
+            matches = [
+                existing
+                for existing in rules
+                if any(
+                    set(existing.get(field, ())).intersection(suggestion.get(field, ()))
+                    for field in _AIR_SOURCE_FIELDS
+                )
+            ]
+            if len(matches) == 1:
+                rule = matches[0]
+        if rule is None:
+            rule = _rule_values(
+                "air_quality",
+                {
+                    key: value
+                    for key, value in suggestion.items()
+                    if key not in _AIR_SOURCE_FIELDS
+                },
+            )
+            rules.append(rule)
+            by_room[room] = rule
+        for field, entities in additions.items():
+            if entities:
+                rule[field] = [*rule.get(field, ()), *entities]
+                selected[field].update(entities)
+    return rules
+
+
+def _bulk_add_sources(values, detected, categories, air_fields):
+    draft = dict(values)
+    for rule_type in categories:
+        if not (sources := detected.get(rule_type)):
+            continue
+        group = values.get(rule_type, {})
+        if rule_type in REPEATED_RULES:
+            rules = group.get("rules", [])
+            configured = {rule["entity"] for rule in rules}
+            draft[rule_type] = {
+                "rules": [
+                    *rules,
+                    *(
+                        _rule_values(rule_type, rule)
+                        for rule in sources
+                        if rule["entity"] not in configured
+                    ),
+                ]
+            }
+        elif "entities" in sources:
+            entities = list(
+                dict.fromkeys([*group.get("entities", []), *sources["entities"]])
+            )
+            draft[rule_type] = {
+                **_rule_values(rule_type, {}),
+                **group,
+                "entities": entities,
+            }
+        elif not group.get("entity"):
+            draft[rule_type] = {
+                **_rule_values(rule_type, sources),
+                **group,
+                "entity": sources["entity"],
+            }
+    if air_fields and detected["air_quality"]:
+        rules = values.get("air_quality", {}).get("rules", [])
+        draft["air_quality"] = {
+            "rules": _add_air_sources(rules, detected["air_quality"], air_fields)
+        }
+    return draft
 
 
 class ConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
@@ -277,23 +400,31 @@ class CompanionOptionsFlow(config_entries.OptionsFlowWithReload):
     async def async_step_init(self, user_input=None):
         if user_input is None:
             self.original_options = self.config_entry.options
-            return _show_settings(self, "init", _form_values(self.original_options))
-        if user_input.get("discover"):
-            suggestions = _form_values(discover_rules(self.hass))
-            draft = dict(user_input)
-            for rule_type in RULE_SCHEMAS:
-                group = draft.get(rule_type, {})
-                field = (
-                    "rules" if rule_type in REPEATED_RULES else _source_field(rule_type)
-                )
-                if not group.get(field) and suggestions[rule_type].get(field):
-                    # Keep any thresholds and delivery preferences already entered.
-                    draft[rule_type] = {
-                        **suggestions[rule_type],
-                        **group,
-                        field: suggestions[rule_type][field],
-                    }
-            return _show_settings(self, "review", draft)
+            values = _form_values(self.original_options)
+            if not self.original_options.get(SOURCES_REVIEWED):
+                defaults = _form_values(discover_rules(self.hass))
+                prefilled = _prefill_empty_sections(values, defaults)
+                expanded = [
+                    key for key in RULE_SCHEMAS if values[key] != prefilled[key]
+                ]
+                return _show_settings(self, "init", prefilled, expand=expanded[:2])
+            return _show_settings(self, "init", values)
+        if choices := user_input.get("bulk_sources"):
+            air_fields = _AIR_SOURCE_FIELDS.intersection(choices)
+            detected = discover_rules(self.hass, all_air_sensors=air_fields)
+            categories = set(choices).intersection(_BULK_CATEGORIES)
+            if "all" in choices:
+                categories.update(_BULK_CATEGORIES)
+                air_fields = _AIR_SOURCE_FIELDS
+            values = {
+                key: value for key, value in user_input.items() if key != "bulk_sources"
+            }
+            draft = _bulk_add_sources(values, detected, categories, air_fields)
+            expanded = [
+                key for key in RULE_SCHEMAS if draft.get(key) != values.get(key)
+            ]
+            errors = None if expanded else {"base": "no_new_sources"}
+            return _show_settings(self, "review", draft, errors, expand=expanded[:2])
         return self._save("init", user_input)
 
     async def async_step_review(self, user_input):

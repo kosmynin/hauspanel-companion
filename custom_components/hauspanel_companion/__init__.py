@@ -17,7 +17,7 @@ from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
 
 from .config import CONFIG_SCHEMA as CONFIG_SCHEMA
-from .config import DOMAIN, entity_ids
+from .config import DOMAIN, SOURCES_REVIEWED, entity_ids
 from .delivery import Delivery
 from .messages import load_catalogs
 from .rules import Rules
@@ -40,7 +40,9 @@ async def async_setup_entry(hass, entry):
         raise ConfigEntryError(
             translation_domain=DOMAIN, translation_key="yaml_configured"
         )
-    settings = CONFIG_SCHEMA({DOMAIN: dict(entry.options)})[DOMAIN]
+    settings = dict(entry.options)
+    settings.pop(SOURCES_REVIEWED, None)
+    settings = CONFIG_SCHEMA({DOMAIN: settings})[DOMAIN]
     entry.runtime_data = await _async_start(hass, settings)
     return True
 

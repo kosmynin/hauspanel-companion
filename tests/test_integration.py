@@ -16,7 +16,11 @@ from homeassistant.helpers.storage import Store
 from homeassistant.setup import async_setup_component
 from homeassistant.util import yaml as yaml_util
 
-from custom_components.hauspanel_companion.config import CONFIG_SCHEMA, DOMAIN
+from custom_components.hauspanel_companion.config import (
+    CONFIG_SCHEMA,
+    DOMAIN,
+    SOURCES_REVIEWED,
+)
 from custom_components.hauspanel_companion.delivery import Delivery
 from custom_components.hauspanel_companion.messages import load_catalogs
 from custom_components.hauspanel_companion.rules import Rules
@@ -481,7 +485,7 @@ class CompanionTests(IsolatedAsyncioTestCase):
             {"entity": "sensor.dishwasher_status", "name": "Geschirrspüler"}
         ]
         form["language"] = "system"
-        form["discover"] = True
+        form["bulk_sources"] = ["frost", "batteries"]
         review = await manager.options.async_configure(flow["flow_id"], form)
         self.assertEqual(review["step_id"], "review")
         prefilled = self.form_data(manager.options, review)
@@ -509,6 +513,167 @@ class CompanionTests(IsolatedAsyncioTestCase):
         self.assertNotIn("frost", entry.options)
         reopened = await manager.options.async_init(entry.entry_id)
         self.assertNotIn("entity", self.form_data(manager.options, reopened)["frost"])
+
+    async def test_first_configure_after_upgrade_prefills_empty_sections(self):
+        await self.hass.async_start()
+        manager = self.hass.config_entries
+        setup = await manager.flow.async_init(DOMAIN, context={"source": "user"})
+        created = await manager.flow.async_configure(
+            setup["flow_id"],
+            {
+                "recipients": ["notify.mobile_app_your_phone"],
+                "frost": {"entity": "weather.saved", "threshold_c": 2},
+            },
+        )
+        entry = created["result"]
+        legacy = dict(entry.options)
+        del legacy[SOURCES_REVIEWED]
+        manager.async_update_entry(entry, options=legacy)
+        await self.hass.async_block_till_done()
+
+        self.set("weather.home", "sunny", supported_features=2)
+        self.set("calendar.city_ics", "off", friendly_name="Müllabfuhr")
+        self.set(
+            "sensor.study_air",
+            1200,
+            friendly_name="Study CO₂",
+            unit_of_measurement="PPM",
+        )
+        form = await manager.options.async_init(entry.entry_id)
+        proposed = self.form_data(manager.options, form)
+        self.assertEqual(proposed["frost"]["entity"], "weather.saved")
+        self.assertEqual(proposed["frost"]["threshold_c"], 2)
+        self.assertEqual(proposed["waste"]["entities"], ["calendar.city_ics"])
+        self.assertEqual(
+            proposed["air_quality"]["rules"][0]["co2"], ["sensor.study_air"]
+        )
+        self.assertNotIn("waste", entry.options)
+        self.assertFalse(entry.runtime_data.config["air_quality"])
+
+        proposed["waste"]["entities"] = []
+        await manager.options.async_configure(form["flow_id"], proposed)
+        await self.hass.async_block_till_done()
+        self.assertTrue(entry.options[SOURCES_REVIEWED])
+        reopened = await manager.options.async_init(entry.entry_id)
+        self.assertNotIn("entities", self.form_data(manager.options, reopened)["waste"])
+
+    async def test_bulk_adds_multiple_categories_and_preserves_existing_rules(self):
+        await self.hass.async_start()
+        manager = self.hass.config_entries
+        setup = await manager.flow.async_init(DOMAIN, context={"source": "user"})
+        created = await manager.flow.async_configure(
+            setup["flow_id"],
+            {
+                "recipients": ["notify.mobile_app_your_phone"],
+                "air_quality": {
+                    "rules": [
+                        {
+                            "name": "My lounge",
+                            "co2": ["sensor.room_primary"],
+                            "co2_threshold": 1150,
+                        }
+                    ]
+                },
+                "batteries": {"entities": ["sensor.existing_battery"], "threshold": 17},
+                "media": {
+                    "rules": [
+                        {"entity": "media_player.tv", "url": "/dashboard/remotes"}
+                    ]
+                },
+            },
+        )
+        entry = created["result"]
+        await self.hass.async_block_till_done()
+        entities = er.async_get(self.hass)
+        room = ar.async_get(self.hass).async_create("Living room")
+        for object_id, attributes in (
+            ("room_primary", {"device_class": "carbon_dioxide"}),
+            (
+                "room_secondary",
+                {"friendly_name": "Secondary CO₂", "unit_of_measurement": "ppm"},
+            ),
+            ("room_relative_humidity", {"device_class": "humidity"}),
+        ):
+            entity = entities.async_get_or_create(
+                "sensor",
+                "mqtt",
+                object_id,
+                suggested_object_id=object_id,
+                hidden_by=er.RegistryEntryHider.USER,
+            )
+            entities.async_update_entity(entity.entity_id, area_id=room.id)
+            self.set(entity.entity_id, 60, **attributes)
+        self.set("sensor.outdoor_co2", 410, device_class="carbon_dioxide")
+        self.set(
+            "sensor.unassigned_humidity",
+            56,
+            device_class="humidity",
+            unit_of_measurement="%",
+        )
+        self.set(
+            "sensor.voc",
+            450,
+            device_class="volatile_organic_compounds_parts",
+            unit_of_measurement="ppm",
+        )
+        self.set(
+            "sensor.bedroom_battery",
+            90,
+            device_class="battery",
+            unit_of_measurement="%",
+        )
+        self.set("media_player.tv", "off")
+        self.set("media_player.speaker", "off")
+
+        form = await manager.options.async_init(entry.entry_id)
+        values = self.form_data(manager.options, form)
+        values["bulk_sources"] = ["co2", "humidity", "batteries", "media"]
+        review = await manager.options.async_configure(form["flow_id"], values)
+        self.assertEqual(review["step_id"], "review")
+        proposed = self.form_data(manager.options, review)
+        lounge, outdoor, unassigned = proposed["air_quality"]["rules"]
+        self.assertEqual(lounge["name"], "My lounge")
+        self.assertEqual(
+            lounge["co2"], ["sensor.room_primary", "sensor.room_secondary"]
+        )
+        self.assertEqual(lounge["co2_threshold"], 1150)
+        self.assertEqual(lounge["humidity"], ["sensor.room_relative_humidity"])
+        self.assertEqual(outdoor["co2"], ["sensor.outdoor_co2"])
+        self.assertEqual(unassigned["humidity"], ["sensor.unassigned_humidity"])
+        self.assertEqual(
+            proposed["batteries"]["entities"],
+            ["sensor.existing_battery", "sensor.bedroom_battery"],
+        )
+        self.assertEqual(proposed["batteries"]["threshold"], 17)
+        self.assertEqual(len(proposed["media"]["rules"]), 2)
+        self.assertEqual(proposed["media"]["rules"][0]["url"], "/dashboard/remotes")
+        self.assertEqual(len(entry.options["air_quality"]), 1)
+
+        proposed["air_quality"]["rules"].remove(outdoor)
+        saved = await manager.options.async_configure(form["flow_id"], proposed)
+        self.assertEqual(saved["type"], data_entry_flow.FlowResultType.CREATE_ENTRY)
+        await self.hass.async_block_till_done()
+        self.assertIn("sensor.room_secondary", entry.runtime_data.sources)
+        self.assertNotIn("sensor.outdoor_co2", entry.runtime_data.sources)
+
+        self.set("sensor.ups_status_data", "OL")
+        self.set("calendar.waste_collection", "off")
+        self.set("sensor.parcel_aggregator_incoming", 0, parcels=[])
+        form = await manager.options.async_init(entry.entry_id)
+        values = self.form_data(manager.options, form)
+        values["bulk_sources"] = ["all"]
+        review = await manager.options.async_configure(form["flow_id"], values)
+        proposed = self.form_data(manager.options, review)
+        self.assertEqual(
+            proposed["power"]["rules"][0]["entity"], "sensor.ups_status_data"
+        )
+        self.assertEqual(proposed["waste"]["entities"], ["calendar.waste_collection"])
+        self.assertEqual(
+            proposed["parcels"]["entities"], ["sensor.parcel_aggregator_incoming"]
+        )
+        self.assertEqual(
+            proposed["air_quality"]["rules"], values["air_quality"]["rules"]
+        )
 
     async def test_updates_are_deduplicated_persisted_and_sent_per_phone(self):
         store = Store(self.hass, 1, "test.delivery")

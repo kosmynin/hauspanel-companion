@@ -11,7 +11,12 @@ from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 
 _WASTE = re.compile(
-    r"(?:^|_)(?:waste|garbage|rubbish|trash|recycling|abfall|muell|müll|biotonne|restmuell|wertstoff)(?:_|$)"
+    r"\b(?:waste|garbage|rubbish|trash|recycling|abfall(?:kalender)?|m[üu]ll(?:abfuhr)?|"
+    r"muell(?:abfuhr)?|biotonne|restm(?:ü|ue)ll|wertstoff(?:tonne)?|afval|poubelle)\b",
+    re.IGNORECASE,
+)
+_CO2 = re.compile(
+    r"\b(?:co\s?[2₂]|carbon dioxide|kohlendioxid|kohlenstoffdioxid)\b", re.IGNORECASE
 )
 _OUTDOOR = re.compile(
     r"(?:^|_)(?:outside|outdoor|outdoors|garten|garden|aussen|außen|balkon|balcony|terrasse|patio)(?:_|$)"
@@ -25,6 +30,7 @@ _ON_BACKUP = re.compile(
     r"(?:^|_)(?:(?:ups|battery)(?:_on_battery|_backup_mode)|(?:grid|mains)_(?:outage|off))(?:_|$)"
 )
 _PARCEL_AGGREGATOR = {"parcel_aggregator", "paket_aggregator"}
+_DWD_LEVELS = ("current_warning_level", "advance_warning_level")
 
 
 @dataclass(frozen=True)
@@ -40,6 +46,10 @@ class _Source:
     @property
     def platform(self):
         return self.entry.platform if self.entry else None
+
+    @property
+    def description(self):
+        return f"{self.id} {self.state.name}".replace("_", " ").replace("-", " ")
 
     @property
     def device_id(self):
@@ -105,33 +115,45 @@ def _frost(weather, sensors):
     )
 
 
-def _air_quality(sensors, binary_sensors):
+def _is_co2(source):
+    unit = str(source.unit or "").strip().casefold()
+    if source.device_class in {"carbon_dioxide", "co2"}:
+        return unit in {"", "ppm"}
+    return unit == "ppm" and not source.device_class and _CO2.search(source.description)
+
+
+def _air_quality(sensors, binary_sensors, all_air_sensors):
     rooms = defaultdict(lambda: {"co2": [], "humidity": [], "windows": []})
     unassigned = []
     for source in sensors:
-        if _outdoors(source):
+        if _is_co2(source):
+            field = "co2"
+        elif source.device_class == "humidity" and source.unit in {None, "%"}:
+            field = "humidity"
+        else:
             continue
-        if source.device_class == "carbon_dioxide" and source.unit == "ppm":
-            if source.area:
-                rooms[source.area]["co2"].append(source.id)
-            else:
-                unassigned.append(source)
-        elif source.area and source.device_class == "humidity" and source.unit == "%":
-            rooms[source.area]["humidity"].append(source.id)
+        if field not in all_air_sensors and (
+            _outdoors(source) or (field == "humidity" and not source.area)
+        ):
+            continue
+        if source.area:
+            rooms[source.area][field].append(source.id)
+        else:
+            unassigned.append((source, field))
     for source in binary_sensors:
         if source.area in rooms and source.device_class == "window":
             rooms[source.area]["windows"].append(source.id)
 
     names = Counter(name.casefold().strip() for name in rooms)
-    names.update(source.state.name.casefold().strip() for source in unassigned)
+    names.update(source.state.name.casefold().strip() for source, _ in unassigned)
     return [{"name": name, **settings} for name, settings in sorted(rooms.items())] + [
         {
             "name": source.state.name
             if names[source.state.name.casefold().strip()] == 1
             else source.id,
-            "co2": [source.id],
+            field: [source.id],
         }
-        for source in unassigned
+        for source, field in unassigned
     ]
 
 
@@ -205,7 +227,7 @@ def _power(sensors, binary_sensors):
         yield rule
 
 
-def discover_rules(hass):
+def discover_rules(hass, *, all_air_sensors=()):
     """Return editable suggestions, leaving ambiguous sources unconfigured."""
     domains = defaultdict(list)
     for source in _sources(hass):
@@ -220,12 +242,22 @@ def discover_rules(hass):
             s.platform == "waste_collection_schedule"
             and {"date", "next_date"} & s.state.attributes.keys()
         )
-    ] or [s.id for s in domains["calendar"] if _WASTE.search(s.id.split(".", 1)[1])]
+    ] or [
+        s.id
+        for s in domains["calendar"]
+        if s.platform == "waste_collection_schedule" or _WASTE.search(s.description)
+    ]
     warnings = [
         s.id
         for s in sensors
-        if s.id.endswith(("_current_warning_level", "_advance_warning_level"))
-        and (s.platform == "dwd_weather_warnings" or s.id.startswith("sensor.dwd_"))
+        if (
+            s.platform == "dwd_weather_warnings"
+            and s.entry.translation_key in _DWD_LEVELS
+        )
+        or (
+            s.id.endswith(_DWD_LEVELS)
+            and (s.platform == "dwd_weather_warnings" or s.id.startswith("sensor.dwd_"))
+        )
     ] + [
         s.id
         for s in binary
@@ -261,7 +293,7 @@ def discover_rules(hass):
     if frost := _frost(domains["weather"], sensors):
         settings["frost"] = {"entity": frost}
     settings.update(
-        air_quality=_air_quality(sensors, binary),
+        air_quality=_air_quality(sensors, binary, all_air_sensors),
         alarms=[{"entity": s.id} for s in domains["alarm_control_panel"]]
         + [
             {"entity": s.id}

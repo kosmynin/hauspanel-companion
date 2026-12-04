@@ -132,17 +132,17 @@
     "step": {
       "init": {
         "title": "Configure HausPanel Companion",
-        "description": "Edit delivery and rules here, then save them together. Search by entity ID to find hidden sources. Remove a rule or clear its source to stop its alerts.",
+        "description": "Review the sources filled in for empty sections. To add more, choose categories under Add detected sources. Search by entity ID to find hidden sources.",
         "data": {
           "recipients": "Phones",
           "language": "Notification language",
           "dashboard_url": "Default dashboard path",
-          "discover": "Suggest sources for empty sections"
+          "bulk_sources": "Add detected sources"
         },
         "data_description": {
           "recipients": "Choose who should receive household and delivery details. Register a phone with the Home Assistant Companion app to make it available here.",
           "dashboard_url": "Relative Home Assistant path, such as /iphonepanel.",
-          "discover": "Turn this on and submit to review detected sources before saving. Enable disabled entities in Home Assistant’s entity list first."
+          "bulk_sources": "Choose one or more categories and submit to review what will be added. You can remove individual sources before saving."
         },
         "sections": {
           "waste": {
@@ -249,7 +249,7 @@
       },
       "review": {
         "title": "Configure HausPanel Companion",
-        "description": "Review the suggested sources for empty sections. Save to apply these and your other changes.",
+        "description": "Review the sources in each category and save to apply the changes. Existing rules keep their settings.",
         "data": {
           "recipients": "Phones",
           "language": "Notification language",
@@ -367,7 +367,8 @@
       "invalid_rule": "Check the settings in this section. Use a unique room name or source for each rule, keep active and finished states distinct, and choose a charge source if you set a low-charge threshold.",
       "invalid_recipients": "Choose at least one notify.mobile_app action.",
       "invalid_path": "Enter a relative Home Assistant path, such as /iphonepanel.",
-      "invalid_settings": "Check the settings and try again."
+      "invalid_settings": "Check the settings and try again.",
+      "no_new_sources": "No new matching sources were found. Existing selections are ready to save."
     },
     "abort": {
       "options_changed": "The settings changed while this form was open. Reopen Configure to edit the latest settings."
@@ -452,6 +453,22 @@
         "windows": {
           "name": "Window sensors"
         }
+      }
+    },
+    "bulk_sources": {
+      "options": {
+        "all": "All categories",
+        "waste": "Waste collection",
+        "weather_warnings": "Weather warnings",
+        "frost": "Frost warning",
+        "batteries": "Device batteries",
+        "alarms": "Alarms",
+        "cycles": "Appliance cycles",
+        "power": "Backup power",
+        "parcels": "Package deliveries",
+        "media": "Media and virtual remotes",
+        "co2": "All CO₂ sensors",
+        "humidity": "All humidity sensors"
       }
     }
   },

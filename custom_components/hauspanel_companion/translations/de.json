@@ -132,17 +132,17 @@
     "step": {
       "init": {
         "title": "HausPanel Companion konfigurieren",
-        "description": "Ändere die Zustellung und die Regeln und speichere alles gemeinsam. Suche nach der Entitäts-ID, um ausgeblendete Quellen zu finden. Entferne eine Regel oder ihre Quelle, um ihre Meldungen zu stoppen.",
+        "description": "Prüfe die Quellen, die für leere Abschnitte eingetragen wurden. Über Ermittelte Quellen hinzufügen kannst du weitere Kategorien auswählen. Suche nach der Entitäts-ID, um ausgeblendete Quellen zu finden.",
         "data": {
           "recipients": "Handys",
           "language": "Sprache der Meldungen",
           "dashboard_url": "Standard-Dashboardpfad",
-          "discover": "Quellen für leere Abschnitte vorschlagen"
+          "bulk_sources": "Ermittelte Quellen hinzufügen"
         },
         "data_description": {
           "recipients": "Wähle aus, wer Haushalts- und Zustellmeldungen erhält. Melde ein Handy in der Home Assistant Companion App an, damit es hier zur Auswahl steht.",
           "dashboard_url": "Relativer Home-Assistant-Pfad, zum Beispiel /iphonepanel.",
-          "discover": "Aktiviere die Option und bestätige das Formular, um die gefundenen Quellen vor dem Speichern zu prüfen. Aktiviere deaktivierte Entitäten zuerst in der Entitätsliste von Home Assistant."
+          "bulk_sources": "Wähle eine oder mehrere Kategorien und bestätige das Formular, um die gefundenen Quellen zu prüfen. Du kannst einzelne Quellen vor dem Speichern entfernen."
         },
         "sections": {
           "waste": {
@@ -249,7 +249,7 @@
       },
       "review": {
         "title": "HausPanel Companion konfigurieren",
-        "description": "Prüfe die vorgeschlagenen Quellen für leere Abschnitte. Beim Speichern werden diese und deine weiteren Änderungen übernommen.",
+        "description": "Prüfe die Quellen in jeder Kategorie und speichere die Änderungen. Bestehende Regeln behalten ihre Einstellungen.",
         "data": {
           "recipients": "Handys",
           "language": "Sprache der Meldungen",
@@ -367,7 +367,8 @@
       "invalid_rule": "Prüfe diesen Abschnitt. Verwende eindeutige Raumnamen oder Quellen, trenne aktive und abgeschlossene Zustände und wähle für den Akkugrenzwert eine Ladezustandsentität aus.",
       "invalid_recipients": "Wähle mindestens eine Aktion vom Typ notify.mobile_app aus.",
       "invalid_path": "Gib einen relativen Home-Assistant-Pfad an, zum Beispiel /iphonepanel.",
-      "invalid_settings": "Überprüfe die Einstellungen und versuche es erneut."
+      "invalid_settings": "Überprüfe die Einstellungen und versuche es erneut.",
+      "no_new_sources": "Es wurden keine neuen passenden Quellen gefunden. Du kannst die bisherige Auswahl speichern."
     },
     "abort": {
       "options_changed": "Die Einstellungen haben sich geändert, während dieses Formular geöffnet war. Öffne Konfigurieren erneut."
@@ -452,6 +453,22 @@
         "windows": {
           "name": "Fenstersensoren"
         }
+      }
+    },
+    "bulk_sources": {
+      "options": {
+        "all": "Alle Kategorien",
+        "waste": "Müllabfuhr",
+        "weather_warnings": "Wetterwarnungen",
+        "frost": "Frostwarnung",
+        "batteries": "Gerätebatterien",
+        "alarms": "Alarme",
+        "cycles": "Geräteprogramme",
+        "power": "Notstromversorgung",
+        "parcels": "Paketzustellungen",
+        "media": "Medien und Fernbedienungen",
+        "co2": "Alle CO₂-Sensoren",
+        "humidity": "Alle Luftfeuchtesensoren"
       }
     }
   },
