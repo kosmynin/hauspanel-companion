@@ -3,21 +3,125 @@
     "step": {
       "user": {
         "title": "HausPanel Companion einrichten",
-        "description": "Wähle die Handys aus, die Meldungen erhalten sollen. Über Konfigurieren kannst du anschließend Regeln hinzufügen.",
+        "description": "Prüfe die vorgeschlagenen Quellen und wähle die Handys für Meldungen aus. Suche nach der Entitäts-ID, um ausgeblendete Quellen zu finden. Ein Abschnitt ohne Quelle oder Regel bleibt deaktiviert. Aktiviere deaktivierte Entitäten zuerst in der Entitätsliste von Home Assistant.",
         "data": {
           "recipients": "Handys",
           "language": "Sprache der Meldungen",
           "dashboard_url": "Standard-Dashboardpfad"
         },
         "data_description": {
-          "recipients": "Wähle eine oder mehrere Aktionen vom Typ notify.mobile_app aus oder gib sie ein.",
+          "recipients": "Wähle aus, wer Haushalts- und Zustellmeldungen erhält. Melde ein Handy in der Home Assistant Companion App an, damit es hier zur Auswahl steht.",
           "dashboard_url": "Relativer Home-Assistant-Pfad, zum Beispiel /iphonepanel."
+        },
+        "sections": {
+          "waste": {
+            "name": "Müllabfuhr",
+            "description": "Wähle Abfallkalender oder Abholsensoren aus. Standardmäßig werden heute und morgen berücksichtigt.",
+            "data": {
+              "entities": "Quellentitäten",
+              "days_ahead": "Tage im Voraus",
+              "pickup_cutoff": "Abholschluss",
+              "mode": "Zustellung",
+              "url": "Pfad beim Antippen",
+              "name": "Anzeigename"
+            },
+            "data_description": {
+              "url": "Relativer Home-Assistant-Pfad, zum Beispiel /dashboard-remotes/living-room."
+            }
+          },
+          "weather_warnings": {
+            "name": "Wetterwarnungen",
+            "data": {
+              "entities": "Quellentitäten",
+              "minimum_level": "Niedrigste Warnstufe",
+              "mode": "Zustellung",
+              "url": "Pfad beim Antippen",
+              "name": "Anzeigename"
+            },
+            "data_description": {
+              "url": "Relativer Home-Assistant-Pfad, zum Beispiel /dashboard-remotes/living-room."
+            }
+          },
+          "frost": {
+            "name": "Frostwarnung",
+            "description": "Wähle eine stündliche Wettervorhersage oder einen Außentemperatursensor. Lass das Fensterfeld für eine Warnung zum Autofahren leer.",
+            "data": {
+              "entity": "Quellentität",
+              "threshold_c": "Frostgrenzwert (°C)",
+              "forecast_hours": "Vorhersagezeitraum (Stunden)",
+              "windows": "Optionale Fenstersensoren",
+              "mode": "Zustellung",
+              "url": "Pfad beim Antippen",
+              "name": "Anzeigename"
+            },
+            "data_description": {
+              "url": "Relativer Home-Assistant-Pfad, zum Beispiel /dashboard-remotes/living-room."
+            }
+          },
+          "air_quality": {
+            "name": "Raumluft und Lüften",
+            "data": {
+              "rules": "Regeln"
+            }
+          },
+          "batteries": {
+            "name": "Gerätebatterien",
+            "data": {
+              "entities": "Quellentitäten",
+              "threshold": "Grenzwert für niedrigen Batteriestand (%)",
+              "mode": "Zustellung",
+              "url": "Pfad beim Antippen",
+              "name": "Anzeigename"
+            },
+            "data_description": {
+              "url": "Relativer Home-Assistant-Pfad, zum Beispiel /dashboard-remotes/living-room."
+            }
+          },
+          "alarms": {
+            "name": "Alarme",
+            "data": {
+              "rules": "Regeln"
+            }
+          },
+          "cycles": {
+            "name": "Geräteprogramme",
+            "data": {
+              "rules": "Regeln"
+            }
+          },
+          "power": {
+            "name": "Notstromversorgung",
+            "data": {
+              "rules": "Regeln"
+            }
+          },
+          "parcels": {
+            "name": "Paketzustellungen",
+            "description": "Wähle Sensoren für erwartete und zugestellte Pakete. Verwende pro Paket einen Anbieter.",
+            "data": {
+              "entities": "Quellentitäten",
+              "mode": "Zustellung",
+              "url": "Pfad beim Antippen",
+              "name": "Anzeigename"
+            },
+            "data_description": {
+              "url": "Relativer Home-Assistant-Pfad, zum Beispiel /dashboard-remotes/living-room."
+            }
+          },
+          "media": {
+            "name": "Medien und Fernbedienungen",
+            "data": {
+              "rules": "Regeln"
+            }
+          }
         }
       }
     },
     "error": {
-      "invalid_value": "Überprüfe den Wert in diesem Feld.",
-      "invalid_settings": "Überprüfe die erforderlichen Einstellungen und versuche es erneut."
+      "invalid_rule": "Prüfe diesen Abschnitt. Verwende eindeutige Raumnamen oder Quellen, trenne aktive und abgeschlossene Zustände und wähle für den Akkugrenzwert eine Ladezustandsentität aus.",
+      "invalid_recipients": "Wähle mindestens eine Aktion vom Typ notify.mobile_app aus.",
+      "invalid_path": "Gib einen relativen Home-Assistant-Pfad an, zum Beispiel /iphonepanel.",
+      "invalid_settings": "Überprüfe die Einstellungen und versuche es erneut."
     },
     "abort": {
       "already_configured": "HausPanel Companion ist bereits eingerichtet.",
@@ -28,82 +132,242 @@
     "step": {
       "init": {
         "title": "HausPanel Companion konfigurieren",
-        "data": {"section": "Einstellungen oder Regeltyp"}
+        "description": "Ändere die Zustellung und die Regeln und speichere alles gemeinsam. Suche nach der Entitäts-ID, um ausgeblendete Quellen zu finden. Entferne eine Regel oder ihre Quelle, um ihre Meldungen zu stoppen.",
+        "data": {
+          "recipients": "Handys",
+          "language": "Sprache der Meldungen",
+          "dashboard_url": "Standard-Dashboardpfad",
+          "discover": "Quellen für leere Abschnitte vorschlagen"
+        },
+        "data_description": {
+          "recipients": "Wähle aus, wer Haushalts- und Zustellmeldungen erhält. Melde ein Handy in der Home Assistant Companion App an, damit es hier zur Auswahl steht.",
+          "dashboard_url": "Relativer Home-Assistant-Pfad, zum Beispiel /iphonepanel.",
+          "discover": "Aktiviere die Option und bestätige das Formular, um die gefundenen Quellen vor dem Speichern zu prüfen. Aktiviere deaktivierte Entitäten zuerst in der Entitätsliste von Home Assistant."
+        },
+        "sections": {
+          "waste": {
+            "name": "Müllabfuhr",
+            "description": "Wähle Abfallkalender oder Abholsensoren aus. Standardmäßig werden heute und morgen berücksichtigt.",
+            "data": {
+              "entities": "Quellentitäten",
+              "days_ahead": "Tage im Voraus",
+              "pickup_cutoff": "Abholschluss",
+              "mode": "Zustellung",
+              "url": "Pfad beim Antippen",
+              "name": "Anzeigename"
+            },
+            "data_description": {
+              "url": "Relativer Home-Assistant-Pfad, zum Beispiel /dashboard-remotes/living-room."
+            }
+          },
+          "weather_warnings": {
+            "name": "Wetterwarnungen",
+            "data": {
+              "entities": "Quellentitäten",
+              "minimum_level": "Niedrigste Warnstufe",
+              "mode": "Zustellung",
+              "url": "Pfad beim Antippen",
+              "name": "Anzeigename"
+            },
+            "data_description": {
+              "url": "Relativer Home-Assistant-Pfad, zum Beispiel /dashboard-remotes/living-room."
+            }
+          },
+          "frost": {
+            "name": "Frostwarnung",
+            "description": "Wähle eine stündliche Wettervorhersage oder einen Außentemperatursensor. Lass das Fensterfeld für eine Warnung zum Autofahren leer.",
+            "data": {
+              "entity": "Quellentität",
+              "threshold_c": "Frostgrenzwert (°C)",
+              "forecast_hours": "Vorhersagezeitraum (Stunden)",
+              "windows": "Optionale Fenstersensoren",
+              "mode": "Zustellung",
+              "url": "Pfad beim Antippen",
+              "name": "Anzeigename"
+            },
+            "data_description": {
+              "url": "Relativer Home-Assistant-Pfad, zum Beispiel /dashboard-remotes/living-room."
+            }
+          },
+          "air_quality": {
+            "name": "Raumluft und Lüften",
+            "data": {
+              "rules": "Regeln"
+            }
+          },
+          "batteries": {
+            "name": "Gerätebatterien",
+            "data": {
+              "entities": "Quellentitäten",
+              "threshold": "Grenzwert für niedrigen Batteriestand (%)",
+              "mode": "Zustellung",
+              "url": "Pfad beim Antippen",
+              "name": "Anzeigename"
+            },
+            "data_description": {
+              "url": "Relativer Home-Assistant-Pfad, zum Beispiel /dashboard-remotes/living-room."
+            }
+          },
+          "alarms": {
+            "name": "Alarme",
+            "data": {
+              "rules": "Regeln"
+            }
+          },
+          "cycles": {
+            "name": "Geräteprogramme",
+            "data": {
+              "rules": "Regeln"
+            }
+          },
+          "power": {
+            "name": "Notstromversorgung",
+            "data": {
+              "rules": "Regeln"
+            }
+          },
+          "parcels": {
+            "name": "Paketzustellungen",
+            "description": "Wähle Sensoren für erwartete und zugestellte Pakete. Verwende pro Paket einen Anbieter.",
+            "data": {
+              "entities": "Quellentitäten",
+              "mode": "Zustellung",
+              "url": "Pfad beim Antippen",
+              "name": "Anzeigename"
+            },
+            "data_description": {
+              "url": "Relativer Home-Assistant-Pfad, zum Beispiel /dashboard-remotes/living-room."
+            }
+          },
+          "media": {
+            "name": "Medien und Fernbedienungen",
+            "data": {
+              "rules": "Regeln"
+            }
+          }
+        }
       },
-      "general": {
-        "title": "Zustellung",
+      "review": {
+        "title": "HausPanel Companion konfigurieren",
+        "description": "Prüfe die vorgeschlagenen Quellen für leere Abschnitte. Beim Speichern werden diese und deine weiteren Änderungen übernommen.",
         "data": {
           "recipients": "Handys",
           "language": "Sprache der Meldungen",
           "dashboard_url": "Standard-Dashboardpfad"
         },
         "data_description": {
-          "recipients": "Wähle eine oder mehrere Aktionen vom Typ notify.mobile_app aus oder gib sie ein.",
+          "recipients": "Wähle aus, wer Haushalts- und Zustellmeldungen erhält. Melde ein Handy in der Home Assistant Companion App an, damit es hier zur Auswahl steht.",
           "dashboard_url": "Relativer Home-Assistant-Pfad, zum Beispiel /iphonepanel."
-        }
-      },
-      "manage": {
-        "title": "Regeln verwalten",
-        "menu_options": {
-          "add_rule": "Regel hinzufügen",
-          "edit_rule": "Regel bearbeiten",
-          "remove_rule": "Regel entfernen"
-        }
-      },
-      "edit_rule": {
-        "title": "Regel zum Bearbeiten auswählen",
-        "data": {"rule": "Regel"}
-      },
-      "remove_rule": {
-        "title": "Regel entfernen",
-        "description": "Wähle die Regel aus, die keine weiteren Meldungen senden soll.",
-        "data": {"rule": "Regel"}
-      },
-      "rule": {
-        "title": "Regeleinstellungen",
-        "data": {
-          "active_states": "Aktive Zustände",
-          "charge": "Entität für den Akkustand",
-          "co2": "CO₂-Sensoren",
-          "co2_threshold": "CO₂-Grenzwert (ppm)",
-          "complete_states": "Abschlusszustände",
-          "days_ahead": "Tage im Voraus",
-          "end_time": "Entität für das voraussichtliche Ende",
-          "entities": "Quellentitäten",
-          "entity": "Quellentität",
-          "forecast_hours": "Vorhersagezeitraum (Stunden)",
-          "humidity": "Luftfeuchtesensoren",
-          "humidity_threshold": "Luftfeuchte-Grenzwert (%)",
-          "low_charge_threshold": "Grenzwert für niedrigen Akkustand (%)",
-          "mains_states": "Zustände bei Netzstrom",
-          "minimum_level": "Niedrigste Warnstufe",
-          "mode": "Zustellung",
-          "name": "Anzeigename",
-          "on_backup_states": "Zustände bei Notstrom",
-          "pickup_cutoff": "Abholschluss",
-          "progress": "Entität für den Fortschritt",
-          "threshold": "Grenzwert für niedrigen Batteriestand (%)",
-          "threshold_c": "Frostgrenzwert (°C)",
-          "url": "Pfad beim Antippen",
-          "windows": "Fenstersensoren"
         },
-        "data_description": {
-          "active_states": "Kommagetrennte Rohzustände aus den Entwicklerwerkzeugen.",
-          "charge": "Wähle eine Entität aus, die den Akkustand in Prozent meldet.",
-          "co2": "Wähle mindestens einen CO₂- oder Luftfeuchtesensor für den Raum aus.",
-          "complete_states": "Kommagetrennte Rohzustände für ein erfolgreich abgeschlossenes Programm.",
-          "end_time": "Wähle eine Entität mit dem Zeitstempel des voraussichtlichen Programmendes aus.",
-          "low_charge_threshold": "Erfordert eine Entität für den Akkustand.",
-          "mains_states": "Kommagetrennte Rohzustände, etwa OL oder online.",
-          "on_backup_states": "Kommagetrennte Rohzustände, etwa OB oder on_battery.",
-          "progress": "Wähle eine Entität aus, die den Fortschritt in Prozent meldet.",
-          "url": "Relativer Home-Assistant-Pfad, zum Beispiel /dashboard-remotes/living-room."
+        "sections": {
+          "waste": {
+            "name": "Müllabfuhr",
+            "description": "Wähle Abfallkalender oder Abholsensoren aus. Standardmäßig werden heute und morgen berücksichtigt.",
+            "data": {
+              "entities": "Quellentitäten",
+              "days_ahead": "Tage im Voraus",
+              "pickup_cutoff": "Abholschluss",
+              "mode": "Zustellung",
+              "url": "Pfad beim Antippen",
+              "name": "Anzeigename"
+            },
+            "data_description": {
+              "url": "Relativer Home-Assistant-Pfad, zum Beispiel /dashboard-remotes/living-room."
+            }
+          },
+          "weather_warnings": {
+            "name": "Wetterwarnungen",
+            "data": {
+              "entities": "Quellentitäten",
+              "minimum_level": "Niedrigste Warnstufe",
+              "mode": "Zustellung",
+              "url": "Pfad beim Antippen",
+              "name": "Anzeigename"
+            },
+            "data_description": {
+              "url": "Relativer Home-Assistant-Pfad, zum Beispiel /dashboard-remotes/living-room."
+            }
+          },
+          "frost": {
+            "name": "Frostwarnung",
+            "description": "Wähle eine stündliche Wettervorhersage oder einen Außentemperatursensor. Lass das Fensterfeld für eine Warnung zum Autofahren leer.",
+            "data": {
+              "entity": "Quellentität",
+              "threshold_c": "Frostgrenzwert (°C)",
+              "forecast_hours": "Vorhersagezeitraum (Stunden)",
+              "windows": "Optionale Fenstersensoren",
+              "mode": "Zustellung",
+              "url": "Pfad beim Antippen",
+              "name": "Anzeigename"
+            },
+            "data_description": {
+              "url": "Relativer Home-Assistant-Pfad, zum Beispiel /dashboard-remotes/living-room."
+            }
+          },
+          "air_quality": {
+            "name": "Raumluft und Lüften",
+            "data": {
+              "rules": "Regeln"
+            }
+          },
+          "batteries": {
+            "name": "Gerätebatterien",
+            "data": {
+              "entities": "Quellentitäten",
+              "threshold": "Grenzwert für niedrigen Batteriestand (%)",
+              "mode": "Zustellung",
+              "url": "Pfad beim Antippen",
+              "name": "Anzeigename"
+            },
+            "data_description": {
+              "url": "Relativer Home-Assistant-Pfad, zum Beispiel /dashboard-remotes/living-room."
+            }
+          },
+          "alarms": {
+            "name": "Alarme",
+            "data": {
+              "rules": "Regeln"
+            }
+          },
+          "cycles": {
+            "name": "Geräteprogramme",
+            "data": {
+              "rules": "Regeln"
+            }
+          },
+          "power": {
+            "name": "Notstromversorgung",
+            "data": {
+              "rules": "Regeln"
+            }
+          },
+          "parcels": {
+            "name": "Paketzustellungen",
+            "description": "Wähle Sensoren für erwartete und zugestellte Pakete. Verwende pro Paket einen Anbieter.",
+            "data": {
+              "entities": "Quellentitäten",
+              "mode": "Zustellung",
+              "url": "Pfad beim Antippen",
+              "name": "Anzeigename"
+            },
+            "data_description": {
+              "url": "Relativer Home-Assistant-Pfad, zum Beispiel /dashboard-remotes/living-room."
+            }
+          },
+          "media": {
+            "name": "Medien und Fernbedienungen",
+            "data": {
+              "rules": "Regeln"
+            }
+          }
         }
       }
     },
     "error": {
-      "invalid_value": "Überprüfe den Wert in diesem Feld.",
-      "invalid_settings": "Überprüfe die Regel. Verwende pro Regeltyp eindeutige Raumnamen oder Quellentitäten."
+      "invalid_rule": "Prüfe diesen Abschnitt. Verwende eindeutige Raumnamen oder Quellen, trenne aktive und abgeschlossene Zustände und wähle für den Akkugrenzwert eine Ladezustandsentität aus.",
+      "invalid_recipients": "Wähle mindestens eine Aktion vom Typ notify.mobile_app aus.",
+      "invalid_path": "Gib einen relativen Home-Assistant-Pfad an, zum Beispiel /iphonepanel.",
+      "invalid_settings": "Überprüfe die Einstellungen und versuche es erneut."
     },
     "abort": {
       "options_changed": "Die Einstellungen haben sich geändert, während dieses Formular geöffnet war. Öffne Konfigurieren erneut."
@@ -124,19 +388,70 @@
         "de": "Deutsch"
       }
     },
-    "sections": {
-      "options": {
-        "general": "Handys, Sprache und Dashboard",
-        "waste": "Müllabfuhr",
-        "weather_warnings": "Wetterwarnungen",
-        "frost": "Frostwarnung",
-        "air_quality": "Raumluft und Lüften",
-        "batteries": "Gerätebatterien",
-        "alarms": "Alarme",
-        "cycles": "Geräteprogramme",
-        "power": "Notstromversorgung",
-        "parcels": "Paketzustellungen",
-        "media": "Medien und Fernbedienungen"
+    "rule": {
+      "fields": {
+        "active_states": {
+          "name": "Aktive Zustände",
+          "description": "Kommagetrennte Rohzustände aus den Entwicklerwerkzeugen."
+        },
+        "charge": {
+          "name": "Entität für den Akkustand",
+          "description": "Wähle eine Entität aus, die den Akkustand in Prozent meldet."
+        },
+        "co2": {
+          "name": "CO₂-Sensoren",
+          "description": "Wähle mindestens einen CO₂- oder Luftfeuchtesensor für den Raum aus."
+        },
+        "co2_threshold": {
+          "name": "CO₂-Grenzwert (ppm)"
+        },
+        "complete_states": {
+          "name": "Abschlusszustände",
+          "description": "Kommagetrennte Rohzustände für ein erfolgreich abgeschlossenes Programm."
+        },
+        "end_time": {
+          "name": "Entität für das voraussichtliche Ende",
+          "description": "Wähle eine Entität mit dem Zeitstempel des voraussichtlichen Programmendes aus."
+        },
+        "entity": {
+          "name": "Quellentität"
+        },
+        "humidity": {
+          "name": "Luftfeuchtesensoren"
+        },
+        "humidity_threshold": {
+          "name": "Luftfeuchte-Grenzwert (%)"
+        },
+        "low_charge_threshold": {
+          "name": "Grenzwert für niedrigen Akkustand (%)",
+          "description": "Erfordert eine Entität für den Akkustand."
+        },
+        "mains_states": {
+          "name": "Zustände bei Netzstrom",
+          "description": "Kommagetrennte Rohzustände, etwa OL oder online."
+        },
+        "mode": {
+          "name": "Zustellung",
+          "description": "Wenn das Feld leer bleibt, gilt die Standardzustellung dieser Regel."
+        },
+        "name": {
+          "name": "Anzeigename"
+        },
+        "on_backup_states": {
+          "name": "Zustände bei Notstrom",
+          "description": "Kommagetrennte Rohzustände, etwa OB oder on_battery."
+        },
+        "progress": {
+          "name": "Entität für den Fortschritt",
+          "description": "Wähle eine Entität aus, die den Fortschritt in Prozent meldet."
+        },
+        "url": {
+          "name": "Pfad beim Antippen",
+          "description": "Relativer Home-Assistant-Pfad, zum Beispiel /dashboard-remotes/living-room."
+        },
+        "windows": {
+          "name": "Fenstersensoren"
+        }
       }
     }
   },

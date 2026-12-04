@@ -23,13 +23,15 @@ The battery, ventilation, and waste defaults come from HausPanel v1.33.0. The fr
 
 1. Use Home Assistant Core 2026.7 or later with HACS installed. Install HausPanel for the MobilePanel links. Check that your Home Assistant source entities appear in **Developer tools → States**. [HausPanel installation](https://github.com/alpacalabs-de/hauspanel#install)
 2. Use the HACS button above, or open **HACS → ⋮ → Custom repositories** and add `https://github.com/kosmynin/hauspanel-companion` as an **Integration**. Open **HausPanel Companion** in HACS and select **Download**. [HACS custom repositories](https://www.hacs.xyz/docs/faq/custom_repositories/)
-3. Restart Home Assistant, then open **Settings → Devices & services → Add integration → HausPanel Companion**. Select the Companion app phones that should receive alerts.
+3. Restart Home Assistant, then open **Settings → Devices & services → Add integration → HausPanel Companion**. Review the suggested rules, select the Companion app phones that should receive alerts, and save.
 
 For a manual installation, copy `custom_components/hauspanel_companion` from this repository into your Home Assistant `custom_components/` directory, then restart and add the integration.
 
 ## Configure
 
-Open **Configure** on the HausPanel Companion integration. Select a rule type, pick its source entities, and choose whether it sends a phone notification, a Live Activity, or both. Reopen **Configure** to add another rule or edit or remove a saved one. **Phones, language, and dashboard** edits the settings shared by all rules. Home Assistant applies saved changes by reloading the integration.
+Open **Configure** on the HausPanel Companion integration. The same form used during setup contains the phones, language, dashboard path, and all ten rule categories. Expand a category to edit its thresholds and delivery. Add or remove individual rules for rooms, alarms, appliances, backup power, and media in their sections. Save once to apply your changes.
+
+Setup preselects the phone when there is exactly one registered Companion app notification action. It also suggests rules from enabled sources it recognizes, including entities hidden from dashboards. Search by entity ID in a picker to find those sources. Enable disabled entities in **Settings → Devices & services → Entities** before using them. For an existing installation, turn on **Suggest sources for empty sections** and submit to review what Home Assistant finds before saving. Your configured sections keep their sources and thresholds.
 
 Enable Live Activities in the Companion app on an iPhone running iOS 17.2 or later. Android Live Updates require Android 16 or later. The phone needs a working connection to Home Assistant for activity token sync. [Home Assistant Companion documentation](https://companion.home-assistant.io/docs/notifications/live-activities/)
 
@@ -49,7 +51,7 @@ The integration starts tracking currently active conditions on startup. It keeps
 
 ## Language
 
-Notification and Live Activity text follows the language in **Settings → System → General**. English and German are included. Regional variants such as `de-CH` use the German catalog, and other languages fall back to English. Choose a language under **Configure → Phones, language, and dashboard**, or set `language: en` or `language: de` for a YAML installation. Labels and headlines supplied by your entities, calendars, and providers appear as supplied. Live Activity titles are set when the activity starts. [Home Assistant system language](https://www.home-assistant.io/integrations/homeassistant/#language) · [Live Activity fields](https://companion.home-assistant.io/docs/notifications/live-activities/#payload-fields)
+Notification and Live Activity text follows the language in **Settings → System → General**. English and German are included. Regional variants such as `de-CH` use the German catalog, and other languages fall back to English. Choose **Notification language** on the configuration form, or set `language: en` or `language: de` for a YAML installation. Labels and headlines supplied by your entities, calendars, and providers appear as supplied. Live Activity titles are set when the activity starts. [Home Assistant system language](https://www.home-assistant.io/integrations/homeassistant/#language) · [Live Activity fields](https://companion.home-assistant.io/docs/notifications/live-activities/#payload-fields)
 
 ## Match your setup
 

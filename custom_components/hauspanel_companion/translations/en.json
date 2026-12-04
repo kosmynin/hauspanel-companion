@@ -3,21 +3,125 @@
     "step": {
       "user": {
         "title": "Set up HausPanel Companion",
-        "description": "Choose the phones that should receive alerts. Use Configure after setup to add your rules.",
+        "description": "Review the suggested sources and choose which phones should receive alerts. Search by entity ID to find hidden sources. A section without a source or a rule stays off. Enable disabled entities in Home Assistant’s entity list first.",
         "data": {
           "recipients": "Phones",
           "language": "Notification language",
           "dashboard_url": "Default dashboard path"
         },
         "data_description": {
-          "recipients": "Select or enter one or more notify.mobile_app actions.",
+          "recipients": "Choose who should receive household and delivery details. Register a phone with the Home Assistant Companion app to make it available here.",
           "dashboard_url": "Relative Home Assistant path, such as /iphonepanel."
+        },
+        "sections": {
+          "waste": {
+            "name": "Waste collection",
+            "description": "Choose waste calendars or waste collection sensors. The default covers today and tomorrow.",
+            "data": {
+              "entities": "Source entities",
+              "days_ahead": "Days ahead",
+              "pickup_cutoff": "Pickup cutoff time",
+              "mode": "Delivery",
+              "url": "Path to open on tap",
+              "name": "Display name"
+            },
+            "data_description": {
+              "url": "Relative Home Assistant path, such as /dashboard-remotes/living-room."
+            }
+          },
+          "weather_warnings": {
+            "name": "Weather warnings",
+            "data": {
+              "entities": "Source entities",
+              "minimum_level": "Minimum warning level",
+              "mode": "Delivery",
+              "url": "Path to open on tap",
+              "name": "Display name"
+            },
+            "data_description": {
+              "url": "Relative Home Assistant path, such as /dashboard-remotes/living-room."
+            }
+          },
+          "frost": {
+            "name": "Frost warning",
+            "description": "Choose an hourly forecast or an outdoor temperature sensor. Leave windows empty for a driving alert.",
+            "data": {
+              "entity": "Source entity",
+              "threshold_c": "Frost threshold (°C)",
+              "forecast_hours": "Forecast window (hours)",
+              "windows": "Optional window sensors",
+              "mode": "Delivery",
+              "url": "Path to open on tap",
+              "name": "Display name"
+            },
+            "data_description": {
+              "url": "Relative Home Assistant path, such as /dashboard-remotes/living-room."
+            }
+          },
+          "air_quality": {
+            "name": "Air quality and ventilation",
+            "data": {
+              "rules": "Rules"
+            }
+          },
+          "batteries": {
+            "name": "Device batteries",
+            "data": {
+              "entities": "Source entities",
+              "threshold": "Low battery threshold (%)",
+              "mode": "Delivery",
+              "url": "Path to open on tap",
+              "name": "Display name"
+            },
+            "data_description": {
+              "url": "Relative Home Assistant path, such as /dashboard-remotes/living-room."
+            }
+          },
+          "alarms": {
+            "name": "Alarms",
+            "data": {
+              "rules": "Rules"
+            }
+          },
+          "cycles": {
+            "name": "Appliance cycles",
+            "data": {
+              "rules": "Rules"
+            }
+          },
+          "power": {
+            "name": "Backup power",
+            "data": {
+              "rules": "Rules"
+            }
+          },
+          "parcels": {
+            "name": "Package deliveries",
+            "description": "Choose incoming and delivered sensors from one provider per parcel.",
+            "data": {
+              "entities": "Source entities",
+              "mode": "Delivery",
+              "url": "Path to open on tap",
+              "name": "Display name"
+            },
+            "data_description": {
+              "url": "Relative Home Assistant path, such as /dashboard-remotes/living-room."
+            }
+          },
+          "media": {
+            "name": "Media and virtual remotes",
+            "data": {
+              "rules": "Rules"
+            }
+          }
         }
       }
     },
     "error": {
-      "invalid_value": "Check the value in this field.",
-      "invalid_settings": "Check the required settings and try again."
+      "invalid_rule": "Check the settings in this section. Use a unique room name or source for each rule, keep active and finished states distinct, and choose a charge source if you set a low-charge threshold.",
+      "invalid_recipients": "Choose at least one notify.mobile_app action.",
+      "invalid_path": "Enter a relative Home Assistant path, such as /iphonepanel.",
+      "invalid_settings": "Check the settings and try again."
     },
     "abort": {
       "already_configured": "HausPanel Companion is already configured.",
@@ -28,82 +132,242 @@
     "step": {
       "init": {
         "title": "Configure HausPanel Companion",
-        "data": {"section": "Settings or rule type"}
+        "description": "Edit delivery and rules here, then save them together. Search by entity ID to find hidden sources. Remove a rule or clear its source to stop its alerts.",
+        "data": {
+          "recipients": "Phones",
+          "language": "Notification language",
+          "dashboard_url": "Default dashboard path",
+          "discover": "Suggest sources for empty sections"
+        },
+        "data_description": {
+          "recipients": "Choose who should receive household and delivery details. Register a phone with the Home Assistant Companion app to make it available here.",
+          "dashboard_url": "Relative Home Assistant path, such as /iphonepanel.",
+          "discover": "Turn this on and submit to review detected sources before saving. Enable disabled entities in Home Assistant’s entity list first."
+        },
+        "sections": {
+          "waste": {
+            "name": "Waste collection",
+            "description": "Choose waste calendars or waste collection sensors. The default covers today and tomorrow.",
+            "data": {
+              "entities": "Source entities",
+              "days_ahead": "Days ahead",
+              "pickup_cutoff": "Pickup cutoff time",
+              "mode": "Delivery",
+              "url": "Path to open on tap",
+              "name": "Display name"
+            },
+            "data_description": {
+              "url": "Relative Home Assistant path, such as /dashboard-remotes/living-room."
+            }
+          },
+          "weather_warnings": {
+            "name": "Weather warnings",
+            "data": {
+              "entities": "Source entities",
+              "minimum_level": "Minimum warning level",
+              "mode": "Delivery",
+              "url": "Path to open on tap",
+              "name": "Display name"
+            },
+            "data_description": {
+              "url": "Relative Home Assistant path, such as /dashboard-remotes/living-room."
+            }
+          },
+          "frost": {
+            "name": "Frost warning",
+            "description": "Choose an hourly forecast or an outdoor temperature sensor. Leave windows empty for a driving alert.",
+            "data": {
+              "entity": "Source entity",
+              "threshold_c": "Frost threshold (°C)",
+              "forecast_hours": "Forecast window (hours)",
+              "windows": "Optional window sensors",
+              "mode": "Delivery",
+              "url": "Path to open on tap",
+              "name": "Display name"
+            },
+            "data_description": {
+              "url": "Relative Home Assistant path, such as /dashboard-remotes/living-room."
+            }
+          },
+          "air_quality": {
+            "name": "Air quality and ventilation",
+            "data": {
+              "rules": "Rules"
+            }
+          },
+          "batteries": {
+            "name": "Device batteries",
+            "data": {
+              "entities": "Source entities",
+              "threshold": "Low battery threshold (%)",
+              "mode": "Delivery",
+              "url": "Path to open on tap",
+              "name": "Display name"
+            },
+            "data_description": {
+              "url": "Relative Home Assistant path, such as /dashboard-remotes/living-room."
+            }
+          },
+          "alarms": {
+            "name": "Alarms",
+            "data": {
+              "rules": "Rules"
+            }
+          },
+          "cycles": {
+            "name": "Appliance cycles",
+            "data": {
+              "rules": "Rules"
+            }
+          },
+          "power": {
+            "name": "Backup power",
+            "data": {
+              "rules": "Rules"
+            }
+          },
+          "parcels": {
+            "name": "Package deliveries",
+            "description": "Choose incoming and delivered sensors from one provider per parcel.",
+            "data": {
+              "entities": "Source entities",
+              "mode": "Delivery",
+              "url": "Path to open on tap",
+              "name": "Display name"
+            },
+            "data_description": {
+              "url": "Relative Home Assistant path, such as /dashboard-remotes/living-room."
+            }
+          },
+          "media": {
+            "name": "Media and virtual remotes",
+            "data": {
+              "rules": "Rules"
+            }
+          }
+        }
       },
-      "general": {
-        "title": "Delivery settings",
+      "review": {
+        "title": "Configure HausPanel Companion",
+        "description": "Review the suggested sources for empty sections. Save to apply these and your other changes.",
         "data": {
           "recipients": "Phones",
           "language": "Notification language",
           "dashboard_url": "Default dashboard path"
         },
         "data_description": {
-          "recipients": "Select or enter one or more notify.mobile_app actions.",
+          "recipients": "Choose who should receive household and delivery details. Register a phone with the Home Assistant Companion app to make it available here.",
           "dashboard_url": "Relative Home Assistant path, such as /iphonepanel."
-        }
-      },
-      "manage": {
-        "title": "Manage rules",
-        "menu_options": {
-          "add_rule": "Add a rule",
-          "edit_rule": "Edit a rule",
-          "remove_rule": "Remove a rule"
-        }
-      },
-      "edit_rule": {
-        "title": "Choose a rule to edit",
-        "data": {"rule": "Rule"}
-      },
-      "remove_rule": {
-        "title": "Remove a rule",
-        "description": "Select the rule that should stop sending updates.",
-        "data": {"rule": "Rule"}
-      },
-      "rule": {
-        "title": "Rule settings",
-        "data": {
-          "active_states": "Active states",
-          "charge": "Battery charge entity",
-          "co2": "CO₂ sensors",
-          "co2_threshold": "CO₂ threshold (ppm)",
-          "complete_states": "Completed states",
-          "days_ahead": "Days ahead",
-          "end_time": "Estimated completion entity",
-          "entities": "Source entities",
-          "entity": "Source entity",
-          "forecast_hours": "Forecast window (hours)",
-          "humidity": "Humidity sensors",
-          "humidity_threshold": "Humidity threshold (%)",
-          "low_charge_threshold": "Low charge threshold (%)",
-          "mains_states": "Mains power states",
-          "minimum_level": "Minimum warning level",
-          "mode": "Delivery",
-          "name": "Display name",
-          "on_backup_states": "Backup power states",
-          "pickup_cutoff": "Pickup cutoff time",
-          "progress": "Progress entity",
-          "threshold": "Low battery threshold (%)",
-          "threshold_c": "Frost threshold (°C)",
-          "url": "Path to open on tap",
-          "windows": "Window sensors"
         },
-        "data_description": {
-          "active_states": "Comma-separated raw entity states, as shown in Developer Tools.",
-          "charge": "Choose an entity which reports the remaining charge as a percentage.",
-          "co2": "Select at least one CO₂ or humidity sensor for the room.",
-          "complete_states": "Comma-separated raw states that mean the cycle finished successfully.",
-          "end_time": "Choose an entity with a timestamp for when the cycle will finish.",
-          "low_charge_threshold": "Requires a battery charge entity.",
-          "mains_states": "Comma-separated raw states, such as OL or online.",
-          "on_backup_states": "Comma-separated raw states, such as OB or on_battery.",
-          "progress": "Choose an entity which reports progress as a percentage.",
-          "url": "Relative Home Assistant path, such as /dashboard-remotes/living-room."
+        "sections": {
+          "waste": {
+            "name": "Waste collection",
+            "description": "Choose waste calendars or waste collection sensors. The default covers today and tomorrow.",
+            "data": {
+              "entities": "Source entities",
+              "days_ahead": "Days ahead",
+              "pickup_cutoff": "Pickup cutoff time",
+              "mode": "Delivery",
+              "url": "Path to open on tap",
+              "name": "Display name"
+            },
+            "data_description": {
+              "url": "Relative Home Assistant path, such as /dashboard-remotes/living-room."
+            }
+          },
+          "weather_warnings": {
+            "name": "Weather warnings",
+            "data": {
+              "entities": "Source entities",
+              "minimum_level": "Minimum warning level",
+              "mode": "Delivery",
+              "url": "Path to open on tap",
+              "name": "Display name"
+            },
+            "data_description": {
+              "url": "Relative Home Assistant path, such as /dashboard-remotes/living-room."
+            }
+          },
+          "frost": {
+            "name": "Frost warning",
+            "description": "Choose an hourly forecast or an outdoor temperature sensor. Leave windows empty for a driving alert.",
+            "data": {
+              "entity": "Source entity",
+              "threshold_c": "Frost threshold (°C)",
+              "forecast_hours": "Forecast window (hours)",
+              "windows": "Optional window sensors",
+              "mode": "Delivery",
+              "url": "Path to open on tap",
+              "name": "Display name"
+            },
+            "data_description": {
+              "url": "Relative Home Assistant path, such as /dashboard-remotes/living-room."
+            }
+          },
+          "air_quality": {
+            "name": "Air quality and ventilation",
+            "data": {
+              "rules": "Rules"
+            }
+          },
+          "batteries": {
+            "name": "Device batteries",
+            "data": {
+              "entities": "Source entities",
+              "threshold": "Low battery threshold (%)",
+              "mode": "Delivery",
+              "url": "Path to open on tap",
+              "name": "Display name"
+            },
+            "data_description": {
+              "url": "Relative Home Assistant path, such as /dashboard-remotes/living-room."
+            }
+          },
+          "alarms": {
+            "name": "Alarms",
+            "data": {
+              "rules": "Rules"
+            }
+          },
+          "cycles": {
+            "name": "Appliance cycles",
+            "data": {
+              "rules": "Rules"
+            }
+          },
+          "power": {
+            "name": "Backup power",
+            "data": {
+              "rules": "Rules"
+            }
+          },
+          "parcels": {
+            "name": "Package deliveries",
+            "description": "Choose incoming and delivered sensors from one provider per parcel.",
+            "data": {
+              "entities": "Source entities",
+              "mode": "Delivery",
+              "url": "Path to open on tap",
+              "name": "Display name"
+            },
+            "data_description": {
+              "url": "Relative Home Assistant path, such as /dashboard-remotes/living-room."
+            }
+          },
+          "media": {
+            "name": "Media and virtual remotes",
+            "data": {
+              "rules": "Rules"
+            }
+          }
         }
       }
     },
     "error": {
-      "invalid_value": "Check the value in this field.",
-      "invalid_settings": "Check the rule settings. Use a unique room name or source entity within each rule type."
+      "invalid_rule": "Check the settings in this section. Use a unique room name or source for each rule, keep active and finished states distinct, and choose a charge source if you set a low-charge threshold.",
+      "invalid_recipients": "Choose at least one notify.mobile_app action.",
+      "invalid_path": "Enter a relative Home Assistant path, such as /iphonepanel.",
+      "invalid_settings": "Check the settings and try again."
     },
     "abort": {
       "options_changed": "The settings changed while this form was open. Reopen Configure to edit the latest settings."
@@ -124,19 +388,70 @@
         "de": "Deutsch"
       }
     },
-    "sections": {
-      "options": {
-        "general": "Phones, language, and dashboard",
-        "waste": "Waste collection",
-        "weather_warnings": "Weather warnings",
-        "frost": "Frost warning",
-        "air_quality": "Air quality and ventilation",
-        "batteries": "Device batteries",
-        "alarms": "Alarms",
-        "cycles": "Appliance cycles",
-        "power": "Backup power",
-        "parcels": "Package deliveries",
-        "media": "Media and virtual remotes"
+    "rule": {
+      "fields": {
+        "active_states": {
+          "name": "Active states",
+          "description": "Comma-separated raw entity states, as shown in Developer Tools."
+        },
+        "charge": {
+          "name": "Battery charge entity",
+          "description": "Choose an entity which reports the remaining charge as a percentage."
+        },
+        "co2": {
+          "name": "CO₂ sensors",
+          "description": "Select at least one CO₂ or humidity sensor for the room."
+        },
+        "co2_threshold": {
+          "name": "CO₂ threshold (ppm)"
+        },
+        "complete_states": {
+          "name": "Completed states",
+          "description": "Comma-separated raw states that mean the cycle finished successfully."
+        },
+        "end_time": {
+          "name": "Estimated completion entity",
+          "description": "Choose an entity with a timestamp for when the cycle will finish."
+        },
+        "entity": {
+          "name": "Source entity"
+        },
+        "humidity": {
+          "name": "Humidity sensors"
+        },
+        "humidity_threshold": {
+          "name": "Humidity threshold (%)"
+        },
+        "low_charge_threshold": {
+          "name": "Low charge threshold (%)",
+          "description": "Requires a battery charge entity."
+        },
+        "mains_states": {
+          "name": "Mains power states",
+          "description": "Comma-separated raw states, such as OL or online."
+        },
+        "mode": {
+          "name": "Delivery",
+          "description": "Uses the default delivery for this rule when left empty."
+        },
+        "name": {
+          "name": "Display name"
+        },
+        "on_backup_states": {
+          "name": "Backup power states",
+          "description": "Comma-separated raw states, such as OB or on_battery."
+        },
+        "progress": {
+          "name": "Progress entity",
+          "description": "Choose an entity which reports progress as a percentage."
+        },
+        "url": {
+          "name": "Path to open on tap",
+          "description": "Relative Home Assistant path, such as /dashboard-remotes/living-room."
+        },
+        "windows": {
+          "name": "Window sensors"
+        }
       }
     }
   },

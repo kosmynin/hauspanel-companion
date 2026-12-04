@@ -225,22 +225,38 @@ def _rule_fields():
 
 def _validate(config):
     air_names = set()
-    for rule in config["air_quality"]:
+    for index, rule in enumerate(config["air_quality"]):
         name = rule["name"].casefold().strip()
         if not name or name in air_names:
-            raise vol.Invalid("each air_quality rule needs a unique room name")
+            raise vol.Invalid(
+                "each air_quality rule needs a unique room name",
+                path=["air_quality", index, "name"],
+            )
         if not (rule["co2"] or rule["humidity"]):
-            raise vol.Invalid("each air_quality rule needs a co2 or humidity entity")
+            raise vol.Invalid(
+                "each air_quality rule needs a co2 or humidity entity",
+                path=["air_quality", index, "co2"],
+            )
         air_names.add(name)
     for group, active, terminal in (
         ("cycles", "active_states", "complete_states"),
         ("power", "on_backup_states", "mains_states"),
     ):
-        for rule in config[group]:
+        for index, rule in enumerate(config[group]):
             if set(rule[active]) & set(rule[terminal]):
-                raise vol.Invalid(f"{group} active and terminal states cannot overlap")
-            if "low_charge_threshold" in rule and "charge" not in rule:
-                raise vol.Invalid("low_charge_threshold requires a charge entity")
+                raise vol.Invalid(
+                    f"{group} active and terminal states cannot overlap",
+                    path=[group, index, active],
+                )
+            if (
+                group == "power"
+                and "low_charge_threshold" in rule
+                and "charge" not in rule
+            ):
+                raise vol.Invalid(
+                    "low_charge_threshold requires a charge entity",
+                    path=[group, index, "charge"],
+                )
     return config
 
 

@@ -5,15 +5,19 @@ from datetime import time
 import voluptuous as vol
 from homeassistant import config_entries
 from homeassistant.core import callback
+from homeassistant.data_entry_flow import section
 from homeassistant.helpers.selector import (
+    BooleanSelector,
     EntitySelector,
     NumberSelector,
+    ObjectSelector,
     SelectSelector,
     TextSelector,
     TimeSelector,
 )
 
 from .config import CONFIG_SCHEMA, DOMAIN, MOBILE_PANEL, REPEATED_RULES, RULE_SCHEMAS
+from .discovery import discover_rules
 
 _USES_SYSTEM_LANGUAGE = "system"
 _STATE_FIELDS = {"active_states", "complete_states", "on_backup_states", "mains_states"}
@@ -83,50 +87,160 @@ _RULE_FIELDS = {
 }
 
 
-def _general_schema(hass):
-    recipients = hass.services.async_services().get("notify", {})
+def _phones(hass):
+    return sorted(
+        f"notify.{service}"
+        for service in hass.services.async_services().get("notify", {})
+        if service.startswith("mobile_app_")
+    )
+
+
+def _source_field(rule_type):
+    return "entities" if "entities" in _RULE_FIELDS[rule_type] else "entity"
+
+
+def _rule_defaults(rule_type):
+    return {
+        marker.schema: marker.default()
+        for marker in RULE_SCHEMAS[rule_type].schema
+        if marker.default is not vol.UNDEFINED
+    }
+
+
+def _rule_values(rule_type, rule):
+    values = {**_rule_defaults(rule_type), **rule}
+    for key in _STATE_FIELDS & values.keys():
+        values[key] = ", ".join(values[key])
+    return values
+
+
+def _form_values(settings):
+    values = {
+        "language": settings.get("language", _USES_SYSTEM_LANGUAGE),
+        "dashboard_url": settings.get("dashboard_url", MOBILE_PANEL),
+    }
+    if "recipients" in settings:
+        values["recipients"] = settings["recipients"]
+    for rule_type in RULE_SCHEMAS:
+        if rule_type in REPEATED_RULES:
+            values[rule_type] = {
+                "rules": [
+                    _rule_values(rule_type, rule)
+                    for rule in settings.get(rule_type, [])
+                ]
+            }
+        else:
+            values[rule_type] = _rule_values(rule_type, settings.get(rule_type, {}))
+    return values
+
+
+def _rule_schema(rule_type):
+    fields = {**_RULE_FIELDS[rule_type], "mode": _MODE, "url": _TEXT}
+    fields.setdefault("name", _TEXT)
+    if rule_type not in REPEATED_RULES:
+        # A blank source switches the category off, regardless of its defaults.
+        return vol.Schema(
+            {vol.Optional(key): selector for key, selector in fields.items()}
+        )
+    label = "name" if rule_type == "air_quality" else "entity"
     return vol.Schema(
         {
-            vol.Required("recipients"): SelectSelector(
+            vol.Optional("rules"): ObjectSelector(
                 {
-                    "options": sorted(
-                        f"notify.{service}"
-                        for service in recipients
-                        if service.startswith("mobile_app_")
-                    ),
                     "multiple": True,
-                    "custom_value": True,
+                    "label_field": label,
+                    "translation_key": "rule",
+                    "fields": {
+                        key: {"selector": selector, "required": key == label}
+                        for key, selector in fields.items()
+                    },
                 }
             ),
-            vol.Required("language", default=_USES_SYSTEM_LANGUAGE): SelectSelector(
-                {
-                    "options": [_USES_SYSTEM_LANGUAGE, "en", "de"],
-                    "translation_key": "language",
-                }
-            ),
-            vol.Required("dashboard_url", default=MOBILE_PANEL): _TEXT,
         }
     )
 
 
-def _general_settings(user_input):
-    data = dict(user_input)
-    if data["language"] == _USES_SYSTEM_LANGUAGE:
-        data.pop("language")
-    return data
+def _form_schema(phones, values, show_discovery, errors):
+    fields = {
+        vol.Required("recipients"): SelectSelector(
+            {
+                "options": sorted(set(phones) | set(values.get("recipients", []))),
+                "multiple": True,
+                "custom_value": True,
+            }
+        ),
+        vol.Required("language", default=_USES_SYSTEM_LANGUAGE): SelectSelector(
+            {
+                "options": list(
+                    dict.fromkeys(
+                        [_USES_SYSTEM_LANGUAGE, "en", "de", values["language"]]
+                    )
+                ),
+                "translation_key": "language",
+            }
+        ),
+        vol.Required("dashboard_url", default=MOBILE_PANEL): _TEXT,
+    }
+    if show_discovery:
+        fields[vol.Optional("discover", default=False)] = BooleanSelector()
+    fields.update(
+        {
+            vol.Optional(rule_type): section(
+                _rule_schema(rule_type), {"collapsed": rule_type not in errors}
+            )
+            for rule_type in RULE_SCHEMAS
+        }
+    )
+    return vol.Schema(fields)
 
 
-def _options(settings):
+def _clean_rule(rule):
+    values = {key: value for key, value in rule.items() if value not in ("", None, [])}
+    for key in _STATE_FIELDS & values.keys():
+        values[key] = values[key].split(",")
+    return values
+
+
+def _options(user_input):
+    settings = {key: user_input[key] for key in ("recipients", "dashboard_url")}
+    if user_input["language"] != _USES_SYSTEM_LANGUAGE:
+        settings["language"] = user_input["language"]
+    for rule_type in RULE_SCHEMAS:
+        group = user_input.get(rule_type, {})
+        if rule_type in REPEATED_RULES:
+            rules = group.get("rules", [])
+            if not isinstance(rules, list):
+                raise vol.Invalid("use a list of rules", path=[rule_type])
+            settings[rule_type] = [_clean_rule(rule) for rule in rules]
+        elif group.get(_source_field(rule_type)):
+            settings[rule_type] = _clean_rule(group)
+
     validated = CONFIG_SCHEMA({DOMAIN: settings})[DOMAIN]
-    if waste := validated.get("waste"):
-        if isinstance(cutoff := waste.get("pickup_cutoff"), time):
-            waste["pickup_cutoff"] = cutoff.isoformat()
+    if (waste := validated.get("waste")) and isinstance(
+        cutoff := waste.get("pickup_cutoff"), time
+    ):
+        waste["pickup_cutoff"] = cutoff.isoformat()
     return validated
 
 
-def _form_errors(error, fields):
-    field = next((part for part in reversed(error.path) if part in fields), None)
-    return {field: "invalid_value"} if field in fields else {"base": "invalid_settings"}
+def _form_errors(error):
+    path = [part for part in error.path if part != DOMAIN]
+    if path and path[0] in RULE_SCHEMAS:
+        return {path[0]: "invalid_rule"}
+    if path and path[0] == "recipients":
+        return {"recipients": "invalid_recipients"}
+    if path and path[0] == "dashboard_url":
+        return {"dashboard_url": "invalid_path"}
+    return {"base": "invalid_settings"}
+
+
+def _show_settings(flow, step_id, values, errors=None):
+    schema = _form_schema(_phones(flow.hass), values, step_id == "init", errors or {})
+    return flow.async_show_form(
+        step_id=step_id,
+        data_schema=flow.add_suggested_values_to_schema(schema, values),
+        errors=errors,
+    )
 
 
 class ConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
@@ -135,23 +249,20 @@ class ConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
     async def async_step_user(self, user_input=None):
         if DOMAIN in self.hass.data:
             return self.async_abort(reason="yaml_configured")
-        errors = {}
-        schema = _general_schema(self.hass)
-        if user_input is not None:
-            try:
-                settings = _options(_general_settings(user_input))
-            except vol.Invalid as error:
-                errors = _form_errors(error, schema.schema)
-            else:
-                await self.async_set_unique_id(DOMAIN)
-                self._abort_if_unique_id_configured()
-                return self.async_create_entry(
-                    title="HausPanel Companion", data={}, options=settings
-                )
-        return self.async_show_form(
-            step_id="user",
-            data_schema=self.add_suggested_values_to_schema(schema, user_input),
-            errors=errors,
+        if user_input is None:
+            settings = discover_rules(self.hass)
+            phones = _phones(self.hass)
+            settings["recipients"] = phones if len(phones) == 1 else []
+            return _show_settings(self, "user", _form_values(settings))
+        try:
+            settings = _options(user_input)
+        except vol.Invalid as error:
+            return _show_settings(self, "user", user_input, _form_errors(error))
+
+        await self.async_set_unique_id(DOMAIN)
+        self._abort_if_unique_id_configured()
+        return self.async_create_entry(
+            title="HausPanel Companion", data={}, options=settings
         )
 
     @staticmethod
@@ -161,170 +272,38 @@ class ConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
 
 
 class CompanionOptionsFlow(config_entries.OptionsFlowWithReload):
-    """Edit delivery settings or individual rules and reload the companion on save."""
+    """Edit all delivery settings and rules together and reload on save."""
 
     async def async_step_init(self, user_input=None):
         if user_input is None:
-            return self.async_show_form(
-                step_id="init",
-                data_schema=vol.Schema(
-                    {
-                        vol.Required("section"): SelectSelector(
-                            {
-                                "options": ["general", *RULE_SCHEMAS],
-                                "translation_key": "sections",
-                            }
-                        ),
+            self.original_options = self.config_entry.options
+            return _show_settings(self, "init", _form_values(self.original_options))
+        if user_input.get("discover"):
+            suggestions = _form_values(discover_rules(self.hass))
+            draft = dict(user_input)
+            for rule_type in RULE_SCHEMAS:
+                group = draft.get(rule_type, {})
+                field = (
+                    "rules" if rule_type in REPEATED_RULES else _source_field(rule_type)
+                )
+                if not group.get(field) and suggestions[rule_type].get(field):
+                    # Keep any thresholds and delivery preferences already entered.
+                    draft[rule_type] = {
+                        **suggestions[rule_type],
+                        **group,
+                        field: suggestions[rule_type][field],
                     }
-                ),
-            )
+            return _show_settings(self, "review", draft)
+        return self._save("init", user_input)
 
-        self.settings = dict(self.config_entry.options)
-        self.section = user_input["section"]
-        if self.section == "general":
-            return await self.async_step_general()
+    async def async_step_review(self, user_input):
+        return self._save("review", user_input)
 
-        rules = self.settings.get(self.section)
-        self.rules = (
-            list(rules) if self.section in REPEATED_RULES else [rules] if rules else []
-        )
-        if not self.rules:
-            return await self.async_step_add_rule()
-        return await self.async_step_manage()
-
-    async def async_step_manage(self, user_input=None):
-        actions = ["edit_rule", "remove_rule"]
-        if self.section in REPEATED_RULES:
-            actions.insert(0, "add_rule")
-        return self.async_show_menu(step_id="manage", menu_options=actions)
-
-    async def async_step_general(self, user_input=None):
-        errors = {}
-        schema = _general_schema(self.hass)
-        if user_input is not None:
-            settings = {
-                key: value for key, value in self.settings.items() if key != "language"
-            }
-            settings.update(_general_settings(user_input))
-            try:
-                options = _options(settings)
-            except vol.Invalid as error:
-                errors = _form_errors(error, schema.schema)
-            else:
-                return self._finish(options)
-        return self.async_show_form(
-            step_id="general",
-            data_schema=self.add_suggested_values_to_schema(
-                schema, user_input if user_input is not None else self.settings
-            ),
-            errors=errors,
-        )
-
-    async def async_step_add_rule(self, user_input=None):
-        self.index = None
-        return await self.async_step_rule()
-
-    async def async_step_edit_rule(self, user_input=None):
-        if len(self.rules) == 1:
-            self.index = 0
-        elif user_input is not None:
-            self.index = int(user_input["rule"])
-        else:
-            return self.async_show_form(
-                step_id="edit_rule", data_schema=self._rule_picker()
-            )
-        return await self.async_step_rule()
-
-    async def async_step_remove_rule(self, user_input=None):
-        if user_input is None:
-            return self.async_show_form(
-                step_id="remove_rule", data_schema=self._rule_picker()
-            )
-        rules = list(self.rules)
-        del rules[int(user_input["rule"])]
-        return self._finish(_options(self._with_rules(rules)))
-
-    async def async_step_rule(self, user_input=None):
-        fields = {**_RULE_FIELDS[self.section], "mode": _MODE, "url": _TEXT}
-        fields.setdefault("name", _TEXT)
-        markers = {
-            marker.schema: marker for marker in RULE_SCHEMAS[self.section].schema
-        }
-        # Text inputs display state lists as comma-separated values.
-        defaults = {
-            key: marker.default()
-            for key, marker in markers.items()
-            if marker.default is not vol.UNDEFINED
-        }
-        # Copy validators into fresh markers so list defaults never enter text inputs.
-        schema = vol.Schema(
-            {
-                (
-                    vol.Required(key)
-                    if isinstance(markers[key], vol.Required)
-                    else vol.Optional(key)
-                ): selector
-                for key, selector in fields.items()
-            }
-        )
-        errors = {}
-        if user_input is not None:
-            rule = {
-                key: value
-                for key, value in user_input.items()
-                if value not in ("", None, [])
-            }
-            for key in _STATE_FIELDS & rule.keys():
-                rule[key] = rule[key].split(",")
-            rules = list(self.rules)
-            if self.index is None:
-                rules.append(rule)
-            else:
-                rules[self.index] = rule
-            try:
-                options = _options(self._with_rules(rules))
-            except vol.Invalid as error:
-                errors = _form_errors(error, fields)
-            else:
-                return self._finish(options)
-
-        if self.index is not None:
-            defaults.update(self.rules[self.index])
-        for key in _STATE_FIELDS & defaults.keys():
-            defaults[key] = ", ".join(defaults[key])
-        return self.async_show_form(
-            step_id="rule",
-            data_schema=self.add_suggested_values_to_schema(
-                schema, user_input if user_input is not None else defaults
-            ),
-            errors=errors,
-        )
-
-    def _rule_picker(self):
-        choices = []
-        for index, rule in enumerate(self.rules):
-            source = rule.get("entity") or ", ".join(rule.get("entities", ()))
-            name = rule.get("name") or source
-            label = f"{name} · {source}" if source and source != name else name
-            choices.append({"value": str(index), "label": label})
-        marker = (
-            vol.Required("rule", default="0")
-            if len(choices) == 1
-            else vol.Required("rule")
-        )
-        return vol.Schema({marker: SelectSelector({"options": choices})})
-
-    def _with_rules(self, rules):
-        settings = dict(self.settings)
-        if self.section in REPEATED_RULES:
-            settings[self.section] = rules
-        elif rules:
-            settings[self.section] = rules[0]
-        else:
-            settings.pop(self.section)
-        return settings
-
-    def _finish(self, options):
-        if self.settings != self.config_entry.options:
+    def _save(self, step_id, user_input):
+        if self.original_options != self.config_entry.options:
             return self.async_abort(reason="options_changed")
-        return self.async_create_entry(title="", data=options)
+        try:
+            settings = _options(user_input)
+        except vol.Invalid as error:
+            return _show_settings(self, step_id, user_input, _form_errors(error))
+        return self.async_create_entry(title="", data=settings)
